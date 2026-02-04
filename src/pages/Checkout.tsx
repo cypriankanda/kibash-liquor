@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, MapPin, Phone, User, Mail, FileText, CreditCard, Banknote, Package, CheckCircle } from 'lucide-react';
+import { ArrowLeft, MapPin, Phone, User, Mail, FileText, CreditCard, Banknote, Package, CheckCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,8 +10,9 @@ import { Separator } from '@/components/ui/separator';
 import { useCart } from '@/contexts/CartContext';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { createOrder, initiatePayment, getOrderStatus } from '@/lib/orders';
 
-type PaymentMethod = 'mpesa' | 'cod';
+type PaymentMethod = 'MPESA' | 'COD';
 
 interface CheckoutForm {
   fullName: string;
@@ -22,14 +23,16 @@ interface CheckoutForm {
 }
 
 export default function Checkout() {
-  const { items, subtotal, deliveryFee, total, totalSavings, clearCart } = useCart();
+  const { items, subtotal, total, totalSavings, clearCart } = useCart();
   const navigate = useNavigate();
   const { toast } = useToast();
   
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('mpesa');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('MPESA');
   const [isProcessing, setIsProcessing] = useState(false);
   const [orderComplete, setOrderComplete] = useState(false);
   const [orderNumber, setOrderNumber] = useState('');
+  const [awaitingPayment, setAwaitingPayment] = useState(false);
+  const [currentOrderId, setCurrentOrderId] = useState<string | null>(null);
   
   const [form, setForm] = useState<CheckoutForm>({
     fullName: '',
@@ -42,6 +45,41 @@ export default function Checkout() {
   const [errors, setErrors] = useState<Partial<CheckoutForm>>({});
 
   const formatPrice = (price: number) => `KES ${price.toLocaleString()}`;
+
+  // Poll for payment status when awaiting MPESA payment
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
+    
+    if (awaitingPayment && currentOrderId) {
+      interval = setInterval(async () => {
+        const status = await getOrderStatus(currentOrderId);
+        
+        if (status) {
+          if (status.paymentStatus === 'PAID') {
+            setAwaitingPayment(false);
+            setOrderComplete(true);
+            clearCart();
+            toast({
+              title: 'Payment Successful!',
+              description: 'Your MPESA payment has been confirmed.',
+            });
+          } else if (status.paymentStatus === 'FAILED') {
+            setAwaitingPayment(false);
+            setIsProcessing(false);
+            toast({
+              title: 'Payment Failed',
+              description: 'The MPESA payment was not completed. Please try again.',
+              variant: 'destructive',
+            });
+          }
+        }
+      }, 3000); // Poll every 3 seconds
+    }
+
+    return () => {
+      if (interval) clearInterval(interval);
+    };
+  }, [awaitingPayment, currentOrderId, clearCart, toast]);
 
   const validateForm = () => {
     const newErrors: Partial<CheckoutForm> = {};
@@ -92,37 +130,102 @@ export default function Checkout() {
     setIsProcessing(true);
 
     try {
-      // Generate order number
-      const newOrderNumber = `KIB-${Date.now().toString(36).toUpperCase()}`;
-      
-      // Simulate order processing
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      // Create order in database
+      const { order, error: orderError } = await createOrder({
+        customerName: form.fullName,
+        phoneNumber: form.phone,
+        email: form.email || undefined,
+        addressText: form.address,
+        paymentMethod: paymentMethod,
+        notes: form.notes || undefined,
+        items: items,
+        totalAmount: total,
+      });
 
-      if (paymentMethod === 'mpesa') {
-        // In production, this would call the PayHero API
+      if (orderError || !order) {
+        throw new Error(orderError?.message || 'Failed to create order');
+      }
+
+      setOrderNumber(order.order_reference);
+      setCurrentOrderId(order.id);
+
+      if (paymentMethod === 'MPESA') {
+        // Initiate STK Push
         toast({
           title: 'MPESA Request Sent',
           description: 'Please check your phone and enter your MPESA PIN to complete payment.',
         });
-        
-        // Simulate STK push success
-        await new Promise(resolve => setTimeout(resolve, 3000));
-      }
 
-      setOrderNumber(newOrderNumber);
-      setOrderComplete(true);
-      clearCart();
+        const { success, error: paymentError } = await initiatePayment(
+          order.id,
+          total,
+          form.phone,
+          form.fullName
+        );
+
+        if (!success) {
+          toast({
+            title: 'Payment initiation failed',
+            description: paymentError || 'Could not send STK push. Please try again.',
+            variant: 'destructive',
+          });
+          setIsProcessing(false);
+          return;
+        }
+
+        // Start polling for payment status
+        setAwaitingPayment(true);
+      } else {
+        // Cash on Delivery - order is complete
+        setOrderComplete(true);
+        clearCart();
+        toast({
+          title: 'Order Placed!',
+          description: 'Your order has been placed successfully. Pay on delivery.',
+        });
+      }
       
     } catch (error) {
+      console.error('Checkout error:', error);
       toast({
         title: 'Order failed',
-        description: 'Something went wrong. Please try again.',
+        description: (error as Error).message || 'Something went wrong. Please try again.',
         variant: 'destructive',
       });
-    } finally {
       setIsProcessing(false);
     }
   };
+
+  // Awaiting MPESA payment screen
+  if (awaitingPayment) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="max-w-md w-full text-center">
+          <div className="w-20 h-20 rounded-full bg-success/20 flex items-center justify-center mx-auto mb-6">
+            <Loader2 className="w-10 h-10 text-success animate-spin" />
+          </div>
+          
+          <h1 className="font-serif text-2xl font-bold text-foreground mb-2">
+            Awaiting MPESA Payment
+          </h1>
+          
+          <p className="text-muted-foreground mb-4">
+            Please check your phone and enter your MPESA PIN to complete the payment.
+          </p>
+
+          <div className="bg-card border border-border rounded-lg p-4 mb-6">
+            <p className="text-sm text-muted-foreground mb-1">Order Number</p>
+            <p className="font-mono font-bold text-xl text-gold">{orderNumber}</p>
+            <p className="text-sm text-muted-foreground mt-2">Amount: {formatPrice(total)}</p>
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            This page will automatically update once payment is confirmed.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (orderComplete) {
     return (
@@ -316,12 +419,12 @@ export default function Checkout() {
                   <label
                     className={cn(
                       "flex items-center gap-4 p-4 rounded-lg border cursor-pointer transition-all",
-                      paymentMethod === 'mpesa'
+                      paymentMethod === 'MPESA'
                         ? "border-gold bg-gold/5"
                         : "border-border hover:border-gold/50"
                     )}
                   >
-                    <RadioGroupItem value="mpesa" id="mpesa" />
+                    <RadioGroupItem value="MPESA" id="mpesa" />
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-success">M-PESA</span>
@@ -338,12 +441,12 @@ export default function Checkout() {
                   <label
                     className={cn(
                       "flex items-center gap-4 p-4 rounded-lg border cursor-pointer transition-all",
-                      paymentMethod === 'cod'
+                      paymentMethod === 'COD'
                         ? "border-gold bg-gold/5"
                         : "border-border hover:border-gold/50"
                     )}
                   >
-                    <RadioGroupItem value="cod" id="cod" />
+                    <RadioGroupItem value="COD" id="cod" />
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <Banknote className="w-5 h-5" />
