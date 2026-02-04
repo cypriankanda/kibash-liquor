@@ -1,1 +1,7 @@
 project_id = "acpylfkwkdfqfrxvxqxd"
+
+[functions.initiate-payment]
+verify_jwt = false
+
+[functions.payment-callback]
+verify_jwt = false
