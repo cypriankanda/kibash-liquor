@@ -1,0 +1,458 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, MapPin, Phone, User, Mail, FileText, CreditCard, Banknote, Package, CheckCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Separator } from '@/components/ui/separator';
+import { useCart } from '@/contexts/CartContext';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+
+type PaymentMethod = 'mpesa' | 'cod';
+
+interface CheckoutForm {
+  fullName: string;
+  phone: string;
+  email: string;
+  address: string;
+  notes: string;
+}
+
+export default function Checkout() {
+  const { items, subtotal, deliveryFee, total, totalSavings, clearCart } = useCart();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('mpesa');
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [orderComplete, setOrderComplete] = useState(false);
+  const [orderNumber, setOrderNumber] = useState('');
+  
+  const [form, setForm] = useState<CheckoutForm>({
+    fullName: '',
+    phone: '',
+    email: '',
+    address: '',
+    notes: '',
+  });
+
+  const [errors, setErrors] = useState<Partial<CheckoutForm>>({});
+
+  const formatPrice = (price: number) => `KES ${price.toLocaleString()}`;
+
+  const validateForm = () => {
+    const newErrors: Partial<CheckoutForm> = {};
+    
+    if (!form.fullName.trim()) {
+      newErrors.fullName = 'Full name is required';
+    }
+    
+    if (!form.phone.trim()) {
+      newErrors.phone = 'Phone number is required';
+    } else if (!/^(?:\+254|0)[17]\d{8}$/.test(form.phone.replace(/\s/g, ''))) {
+      newErrors.phone = 'Enter a valid Kenyan phone number';
+    }
+    
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      newErrors.email = 'Enter a valid email address';
+    }
+    
+    if (!form.address.trim()) {
+      newErrors.address = 'Delivery address is required';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!validateForm()) {
+      toast({
+        title: 'Please fix the errors',
+        description: 'Some required fields are missing or invalid.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    if (items.length === 0) {
+      toast({
+        title: 'Cart is empty',
+        description: 'Please add items to your cart before checkout.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsProcessing(true);
+
+    try {
+      // Generate order number
+      const newOrderNumber = `KIB-${Date.now().toString(36).toUpperCase()}`;
+      
+      // Simulate order processing
+      await new Promise(resolve => setTimeout(resolve, 2000));
+
+      if (paymentMethod === 'mpesa') {
+        // In production, this would call the PayHero API
+        toast({
+          title: 'MPESA Request Sent',
+          description: 'Please check your phone and enter your MPESA PIN to complete payment.',
+        });
+        
+        // Simulate STK push success
+        await new Promise(resolve => setTimeout(resolve, 3000));
+      }
+
+      setOrderNumber(newOrderNumber);
+      setOrderComplete(true);
+      clearCart();
+      
+    } catch (error) {
+      toast({
+        title: 'Order failed',
+        description: 'Something went wrong. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  if (orderComplete) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="max-w-md w-full text-center">
+          <div className="w-20 h-20 rounded-full bg-success/20 flex items-center justify-center mx-auto mb-6">
+            <CheckCircle className="w-10 h-10 text-success" />
+          </div>
+          
+          <h1 className="font-serif text-3xl font-bold text-foreground mb-2">
+            Order Confirmed!
+          </h1>
+          
+          <p className="text-muted-foreground mb-6">
+            Thank you for your order. We'll deliver your items soon.
+          </p>
+
+          <div className="bg-card border border-border rounded-lg p-4 mb-6">
+            <p className="text-sm text-muted-foreground mb-1">Order Number</p>
+            <p className="font-mono font-bold text-xl text-gold">{orderNumber}</p>
+          </div>
+
+          <div className="space-y-3">
+            <Button asChild className="w-full bg-gradient-to-r from-gold to-accent text-primary-foreground">
+              <Link to="/">Continue Shopping</Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (items.length === 0) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="max-w-md w-full text-center">
+          <div className="w-20 h-20 rounded-full bg-muted/50 flex items-center justify-center mx-auto mb-6">
+            <Package className="w-10 h-10 text-muted-foreground" />
+          </div>
+          
+          <h1 className="font-serif text-2xl font-bold text-foreground mb-2">
+            Your cart is empty
+          </h1>
+          
+          <p className="text-muted-foreground mb-6">
+            Add some items to your cart to checkout.
+          </p>
+
+          <Button asChild className="bg-gradient-to-r from-gold to-accent text-primary-foreground">
+            <Link to="/">Browse Products</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <header className="sticky top-0 z-50 bg-background/95 backdrop-blur border-b border-border">
+        <div className="container flex items-center h-14 gap-4">
+          <Link
+            to="/"
+            className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5" />
+            <span className="hidden sm:inline">Back to Shop</span>
+          </Link>
+          <div className="flex-1 text-center">
+            <h1 className="font-serif text-lg font-semibold">Checkout</h1>
+          </div>
+          <div className="w-20" />
+        </div>
+      </header>
+
+      <main className="container py-6">
+        <div className="grid lg:grid-cols-2 gap-8">
+          {/* Checkout Form */}
+          <div>
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Delivery Information */}
+              <div className="bg-card border border-border rounded-xl p-6">
+                <h2 className="font-serif text-xl font-semibold mb-4 flex items-center gap-2">
+                  <MapPin className="w-5 h-5 text-gold" />
+                  Delivery Information
+                </h2>
+
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="fullName" className="flex items-center gap-2">
+                      <User className="w-4 h-4" />
+                      Full Name *
+                    </Label>
+                    <Input
+                      id="fullName"
+                      placeholder="John Doe"
+                      value={form.fullName}
+                      onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                      className={cn(errors.fullName && "border-destructive")}
+                    />
+                    {errors.fullName && (
+                      <p className="text-xs text-destructive mt-1">{errors.fullName}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <Label htmlFor="phone" className="flex items-center gap-2">
+                      <Phone className="w-4 h-4" />
+                      Phone Number (MPESA) *
+                    </Label>
+                    <Input
+                      id="phone"
+                      placeholder="0712 345 678"
+                      value={form.phone}
+                      onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                      className={cn(errors.phone && "border-destructive")}
+                    />
+                    {errors.phone && (
+                      <p className="text-xs text-destructive mt-1">{errors.phone}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <Label htmlFor="email" className="flex items-center gap-2">
+                      <Mail className="w-4 h-4" />
+                      Email (optional)
+                    </Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      placeholder="john@example.com"
+                      value={form.email}
+                      onChange={(e) => setForm({ ...form, email: e.target.value })}
+                      className={cn(errors.email && "border-destructive")}
+                    />
+                    {errors.email && (
+                      <p className="text-xs text-destructive mt-1">{errors.email}</p>
+                    )}
+                  </div>
+
+                  <div>
+                    <Label htmlFor="address" className="flex items-center gap-2">
+                      <MapPin className="w-4 h-4" />
+                      Delivery Address *
+                    </Label>
+                    <Textarea
+                      id="address"
+                      placeholder="Enter your full address in Ngong Town..."
+                      value={form.address}
+                      onChange={(e) => setForm({ ...form, address: e.target.value })}
+                      className={cn(errors.address && "border-destructive")}
+                      rows={3}
+                    />
+                    {errors.address && (
+                      <p className="text-xs text-destructive mt-1">{errors.address}</p>
+                    )}
+                    <p className="text-xs text-gold mt-1 flex items-center gap-1">
+                      <MapPin className="w-3 h-3" />
+                      Free delivery within Ngong Town
+                    </p>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="notes" className="flex items-center gap-2">
+                      <FileText className="w-4 h-4" />
+                      Delivery Notes (optional)
+                    </Label>
+                    <Textarea
+                      id="notes"
+                      placeholder="E.g., Call on arrival, gate code, etc."
+                      value={form.notes}
+                      onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                      rows={2}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Payment Method */}
+              <div className="bg-card border border-border rounded-xl p-6">
+                <h2 className="font-serif text-xl font-semibold mb-4 flex items-center gap-2">
+                  <CreditCard className="w-5 h-5 text-gold" />
+                  Payment Method
+                </h2>
+
+                <RadioGroup
+                  value={paymentMethod}
+                  onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}
+                  className="space-y-3"
+                >
+                  <label
+                    className={cn(
+                      "flex items-center gap-4 p-4 rounded-lg border cursor-pointer transition-all",
+                      paymentMethod === 'mpesa'
+                        ? "border-gold bg-gold/5"
+                        : "border-border hover:border-gold/50"
+                    )}
+                  >
+                    <RadioGroupItem value="mpesa" id="mpesa" />
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-success">M-PESA</span>
+                        <span className="text-xs bg-success/20 text-success px-2 py-0.5 rounded-full">
+                          Recommended
+                        </span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-0.5">
+                        Pay instantly via MPESA STK Push
+                      </p>
+                    </div>
+                  </label>
+
+                  <label
+                    className={cn(
+                      "flex items-center gap-4 p-4 rounded-lg border cursor-pointer transition-all",
+                      paymentMethod === 'cod'
+                        ? "border-gold bg-gold/5"
+                        : "border-border hover:border-gold/50"
+                    )}
+                  >
+                    <RadioGroupItem value="cod" id="cod" />
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <Banknote className="w-5 h-5" />
+                        <span className="font-semibold">Cash on Delivery</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-0.5">
+                        Pay when you receive your order
+                      </p>
+                    </div>
+                  </label>
+                </RadioGroup>
+              </div>
+
+              {/* Submit Button - Mobile */}
+              <Button
+                type="submit"
+                disabled={isProcessing}
+                className="w-full h-14 bg-gradient-to-r from-gold to-accent text-primary-foreground text-lg font-semibold hover:opacity-90 lg:hidden"
+              >
+                {isProcessing ? (
+                  <span className="flex items-center gap-2">
+                    <span className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
+                    Processing...
+                  </span>
+                ) : (
+                  `Place Order • ${formatPrice(total)}`
+                )}
+              </Button>
+            </form>
+          </div>
+
+          {/* Order Summary */}
+          <div className="lg:sticky lg:top-20 lg:self-start">
+            <div className="bg-card border border-border rounded-xl p-6">
+              <h2 className="font-serif text-xl font-semibold mb-4">
+                Order Summary
+              </h2>
+
+              {/* Cart Items */}
+              <div className="space-y-3 max-h-64 overflow-auto">
+                {items.map((item) => (
+                  <div key={item.product.id} className="flex gap-3">
+                    <div className="w-12 h-12 rounded-md bg-muted/50 flex items-center justify-center shrink-0">
+                      <Package className="w-6 h-6 text-muted-foreground/50" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium truncate">{item.product.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {item.product.size} × {item.quantity}
+                      </p>
+                    </div>
+                    <p className="text-sm font-semibold text-gold shrink-0">
+                      {formatPrice(item.product.price * item.quantity)}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              <Separator className="my-4" />
+
+              {/* Totals */}
+              <div className="space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span>{formatPrice(subtotal)}</span>
+                </div>
+                {totalSavings > 0 && (
+                  <div className="flex justify-between text-success">
+                    <span>Savings</span>
+                    <span>-{formatPrice(totalSavings)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Delivery</span>
+                  <span className="text-gold">FREE</span>
+                </div>
+              </div>
+
+              <Separator className="my-4" />
+
+              <div className="flex justify-between items-center">
+                <span className="font-semibold text-lg">Total</span>
+                <span className="font-bold text-2xl text-gradient-gold">{formatPrice(total)}</span>
+              </div>
+
+              {/* Submit Button - Desktop */}
+              <Button
+                type="submit"
+                disabled={isProcessing}
+                onClick={handleSubmit}
+                className="w-full h-12 mt-6 bg-gradient-to-r from-gold to-accent text-primary-foreground font-semibold hover:opacity-90 hidden lg:flex"
+              >
+                {isProcessing ? (
+                  <span className="flex items-center gap-2">
+                    <span className="w-5 h-5 border-2 border-primary-foreground/30 border-t-primary-foreground rounded-full animate-spin" />
+                    Processing...
+                  </span>
+                ) : (
+                  'Place Order'
+                )}
+              </Button>
+
+              <p className="text-xs text-muted-foreground text-center mt-4">
+                By placing your order, you agree that you are 18+ years old.
+              </p>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
