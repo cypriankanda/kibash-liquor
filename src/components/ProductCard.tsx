@@ -1,8 +1,9 @@
-import { Plus, Minus, ShoppingCart, Package } from 'lucide-react';
+import { Plus, Minus, ShoppingCart } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Product } from '@/data/products';
 import { useCart } from '@/contexts/CartContext';
 import { cn } from '@/lib/utils';
+import { getCategoryImage } from '@/lib/categoryImages';
 
 interface ProductCardProps {
   product: Product;
@@ -16,6 +17,7 @@ export function ProductCard({ product, featured = false }: ProductCardProps) {
   const quantity = cartItem?.quantity || 0;
   const isOutOfStock = product.stock <= 0;
   const maxReached = quantity >= product.stock;
+  const categoryImage = getCategoryImage(product.category);
 
   const handleAdd = () => {
     if (!isOutOfStock && !maxReached) {
@@ -57,14 +59,15 @@ export function ProductCard({ product, featured = false }: ProductCardProps) {
 
       {/* Product Image Area */}
       <div className={cn(
-        "relative bg-gradient-to-b from-muted/50 to-muted/20 flex items-center justify-center",
+        "relative overflow-hidden",
         featured ? "h-48 md:h-64" : "h-40"
       )}>
-        <div className="absolute inset-0 bg-gradient-to-t from-card via-transparent to-transparent" />
-        <Package className={cn(
-          "text-muted-foreground/30 group-hover:text-gold/40 transition-colors",
-          featured ? "w-20 h-20" : "w-14 h-14"
-        )} />
+        <img 
+          src={categoryImage} 
+          alt={product.name}
+          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent" />
         
         {/* Quick add button on hover */}
         {!isOutOfStock && quantity === 0 && (

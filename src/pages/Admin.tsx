@@ -1,13 +1,11 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 import { 
   ArrowLeft, 
   Package, 
   ShoppingCart, 
-  Users, 
   DollarSign,
   Search,
-  Filter,
   Download,
   Eye,
   CheckCircle,
@@ -17,7 +15,10 @@ import {
   MapPin,
   Mail,
   FileText,
-  Smartphone
+  Smartphone,
+  LogOut,
+  RefreshCw,
+  Truck
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,91 +46,95 @@ import {
 } from '@/components/ui/dialog';
 import { Separator } from '@/components/ui/separator';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/contexts/AuthContext';
+import { getAllOrders, updateOrderStatus } from '@/lib/orders';
+import { useToast } from '@/hooks/use-toast';
 
-// Mock orders data (in production, this would come from the database)
-const mockOrders = [
-  {
-    id: 'KIB-ABC123',
-    customer: 'John Kamau',
-    phone: '+254 712 345 678',
-    email: 'john@email.com',
-    address: '123 Ngong Road, Ngong Town',
-    items: [
-      { name: 'JW Black Label 750ML', qty: 2, price: 3700 },
-      { name: 'Heineken 330ML', qty: 6, price: 300 },
-    ],
-    amount: 9200,
-    paymentMethod: 'mpesa',
-    paymentStatus: 'paid',
-    mpesaReceipt: 'QJK8ABCD12',
-    paymentTime: '2025-02-04T10:30:00',
-    notes: 'Call on arrival',
-    createdAt: '2025-02-04T10:25:00',
-  },
-  {
-    id: 'KIB-DEF456',
-    customer: 'Mary Wanjiku',
-    phone: '+254 723 456 789',
-    email: 'mary@email.com',
-    address: '45 Market Street, Ngong Town',
-    items: [
-      { name: 'Four Cousins White 750ML', qty: 2, price: 1050 },
-      { name: 'Tusker Lager 500ML', qty: 12, price: 230 },
-    ],
-    amount: 4860,
-    paymentMethod: 'cod',
-    paymentStatus: 'pending',
-    mpesaReceipt: null,
-    paymentTime: null,
-    notes: '',
-    createdAt: '2025-02-04T11:15:00',
-  },
-  {
-    id: 'KIB-GHI789',
-    customer: 'Peter Ochieng',
-    phone: '+254 734 567 890',
-    email: '',
-    address: '78 Rongai Road, Ngong Town',
-    items: [
-      { name: 'Jameson 750ML', qty: 1, price: 2900 },
-    ],
-    amount: 2900,
-    paymentMethod: 'mpesa',
-    paymentStatus: 'failed',
-    mpesaReceipt: null,
-    paymentTime: null,
-    notes: 'Gift wrapping requested',
-    createdAt: '2025-02-04T09:45:00',
-  },
-];
+type PaymentStatus = 'all' | 'PAID' | 'PENDING' | 'FAILED' | 'QUEUED';
+type PaymentMethod = 'all' | 'MPESA' | 'COD';
 
-type PaymentStatus = 'all' | 'paid' | 'pending' | 'failed';
-type PaymentMethod = 'all' | 'mpesa' | 'cod';
+interface Order {
+  id: string;
+  order_reference: string;
+  customer_name: string;
+  phone_number: string;
+  email: string | null;
+  address_text: string;
+  total_amount: number;
+  payment_method: string;
+  payment_status: string;
+  order_status: string;
+  notes: string | null;
+  created_at: string;
+  order_items: Array<{
+    id: string;
+    product_name: string;
+    product_size: string | null;
+    quantity: number;
+    unit_price: number;
+    total_price: number;
+  }>;
+  payments: Array<{
+    id: string;
+    mpesa_receipt: string | null;
+    paid_at: string | null;
+  }>;
+}
 
 export default function Admin() {
-  const [orders] = useState(mockOrders);
+  const { user, isAdmin, isLoading, signOut } = useAuth();
+  const { toast } = useToast();
+  
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [isLoadingOrders, setIsLoadingOrders] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<PaymentStatus>('all');
   const [methodFilter, setMethodFilter] = useState<PaymentMethod>('all');
-  const [selectedOrder, setSelectedOrder] = useState<typeof mockOrders[0] | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+
+  const fetchOrders = async () => {
+    setIsLoadingOrders(true);
+    const { orders: fetchedOrders, error } = await getAllOrders();
+    if (error) {
+      toast({
+        title: 'Error loading orders',
+        description: 'Could not fetch orders. Please try again.',
+        variant: 'destructive',
+      });
+    } else {
+      setOrders(fetchedOrders as Order[]);
+    }
+    setIsLoadingOrders(false);
+  };
+
+  useEffect(() => {
+    if (user && isAdmin) {
+      fetchOrders();
+    }
+  }, [user, isAdmin]);
+
+  // Redirect to login if not authenticated or not admin (after all hooks)
+  if (!isLoading && (!user || !isAdmin)) {
+    return <Navigate to="/admin/login" replace />;
+  }
 
   const filteredOrders = orders.filter(order => {
     const matchesSearch = 
-      order.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.customer.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      order.phone.includes(searchQuery);
+      order.order_reference.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      order.customer_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      order.phone_number.includes(searchQuery);
     
-    const matchesStatus = statusFilter === 'all' || order.paymentStatus === statusFilter;
-    const matchesMethod = methodFilter === 'all' || order.paymentMethod === methodFilter;
+    const matchesStatus = statusFilter === 'all' || order.payment_status === statusFilter;
+    const matchesMethod = methodFilter === 'all' || order.payment_method === methodFilter;
     
     return matchesSearch && matchesStatus && matchesMethod;
   });
 
   const stats = {
     totalOrders: orders.length,
-    totalRevenue: orders.filter(o => o.paymentStatus === 'paid').reduce((sum, o) => sum + o.amount, 0),
-    pendingOrders: orders.filter(o => o.paymentStatus === 'pending').length,
-    paidOrders: orders.filter(o => o.paymentStatus === 'paid').length,
+    totalRevenue: orders.filter(o => o.payment_status === 'PAID').reduce((sum, o) => sum + o.total_amount, 0),
+    pendingOrders: orders.filter(o => o.payment_status === 'PENDING' || o.payment_status === 'QUEUED').length,
+    paidOrders: orders.filter(o => o.payment_status === 'PAID').length,
   };
 
   const formatPrice = (price: number) => `KES ${price.toLocaleString()}`;
@@ -140,19 +145,20 @@ export default function Admin() {
 
   const getStatusBadge = (status: string) => {
     switch (status) {
-      case 'paid':
+      case 'PAID':
         return (
           <Badge className="bg-success/20 text-success hover:bg-success/30">
             <CheckCircle className="w-3 h-3 mr-1" /> Paid
           </Badge>
         );
-      case 'pending':
+      case 'PENDING':
+      case 'QUEUED':
         return (
           <Badge className="bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">
-            <Clock className="w-3 h-3 mr-1" /> Pending
+            <Clock className="w-3 h-3 mr-1" /> {status === 'QUEUED' ? 'Processing' : 'Pending'}
           </Badge>
         );
-      case 'failed':
+      case 'FAILED':
         return (
           <Badge className="bg-destructive/20 text-destructive hover:bg-destructive/30">
             <XCircle className="w-3 h-3 mr-1" /> Failed
@@ -163,19 +169,53 @@ export default function Admin() {
     }
   };
 
+  const getOrderStatusBadge = (status: string) => {
+    switch (status) {
+      case 'NEW':
+        return <Badge variant="outline">New</Badge>;
+      case 'PROCESSING':
+        return <Badge className="bg-blue-500/20 text-blue-400">Processing</Badge>;
+      case 'DELIVERED':
+        return <Badge className="bg-success/20 text-success">Delivered</Badge>;
+      case 'CANCELLED':
+        return <Badge className="bg-destructive/20 text-destructive">Cancelled</Badge>;
+      default:
+        return <Badge>{status}</Badge>;
+    }
+  };
+
+  const handleMarkDelivered = async (orderId: string) => {
+    const { error } = await updateOrderStatus(orderId, 'DELIVERED');
+    if (error) {
+      toast({
+        title: 'Error updating order',
+        description: 'Could not update order status.',
+        variant: 'destructive',
+      });
+    } else {
+      toast({
+        title: 'Order Updated',
+        description: 'Order has been marked as delivered.',
+      });
+      fetchOrders();
+      setSelectedOrder(null);
+    }
+  };
+
   const exportToCSV = () => {
-    const headers = ['Order ID', 'Customer', 'Phone', 'Email', 'Address', 'Amount', 'Payment Method', 'Payment Status', 'MPESA Receipt', 'Order Date'];
+    const headers = ['Order ID', 'Customer', 'Phone', 'Email', 'Address', 'Amount', 'Payment Method', 'Payment Status', 'Order Status', 'MPESA Receipt', 'Order Date'];
     const rows = filteredOrders.map(order => [
-      order.id,
-      order.customer,
-      order.phone,
+      order.order_reference,
+      order.customer_name,
+      order.phone_number,
       order.email || 'N/A',
-      order.address,
-      order.amount,
-      order.paymentMethod.toUpperCase(),
-      order.paymentStatus.toUpperCase(),
-      order.mpesaReceipt || 'N/A',
-      formatDate(order.createdAt),
+      order.address_text.replace(/,/g, ' '),
+      order.total_amount,
+      order.payment_method,
+      order.payment_status,
+      order.order_status,
+      order.payments?.[0]?.mpesa_receipt || 'N/A',
+      formatDate(order.created_at),
     ]);
 
     const csvContent = [headers, ...rows].map(row => row.join(',')).join('\n');
@@ -187,6 +227,18 @@ export default function Admin() {
     a.click();
     URL.revokeObjectURL(url);
   };
+
+  const handleLogout = async () => {
+    await signOut();
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-gold border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -207,6 +259,10 @@ export default function Admin() {
               <span className="font-serif font-semibold">Admin Dashboard</span>
             </div>
           </div>
+          <Button variant="ghost" size="sm" onClick={handleLogout}>
+            <LogOut className="w-4 h-4 mr-2" />
+            Logout
+          </Button>
         </div>
       </header>
 
@@ -282,9 +338,10 @@ export default function Admin() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="paid">Paid</SelectItem>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="failed">Failed</SelectItem>
+                  <SelectItem value="PAID">Paid</SelectItem>
+                  <SelectItem value="PENDING">Pending</SelectItem>
+                  <SelectItem value="QUEUED">Processing</SelectItem>
+                  <SelectItem value="FAILED">Failed</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -294,10 +351,15 @@ export default function Admin() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Methods</SelectItem>
-                  <SelectItem value="mpesa">MPESA</SelectItem>
-                  <SelectItem value="cod">COD</SelectItem>
+                  <SelectItem value="MPESA">MPESA</SelectItem>
+                  <SelectItem value="COD">COD</SelectItem>
                 </SelectContent>
               </Select>
+
+              <Button variant="outline" onClick={fetchOrders} disabled={isLoadingOrders}>
+                <RefreshCw className={cn("w-4 h-4 mr-2", isLoadingOrders && "animate-spin")} />
+                Refresh
+              </Button>
 
               <Button variant="outline" onClick={exportToCSV}>
                 <Download className="w-4 h-4 mr-2" />
@@ -323,49 +385,59 @@ export default function Admin() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredOrders.map((order) => (
-                <TableRow key={order.id} className="hover:bg-muted/20">
-                  <TableCell className="font-mono font-medium">{order.id}</TableCell>
-                  <TableCell>{order.customer}</TableCell>
-                  <TableCell className="hidden md:table-cell text-muted-foreground">
-                    {order.phone}
-                  </TableCell>
-                  <TableCell className="font-semibold text-gold">
-                    {formatPrice(order.amount)}
-                  </TableCell>
-                  <TableCell className="hidden lg:table-cell">
-                    <Badge variant="outline" className={cn(
-                      order.paymentMethod === 'mpesa' && "border-success/50 text-success",
-                      order.paymentMethod === 'cod' && "border-muted-foreground"
-                    )}>
-                      {order.paymentMethod === 'mpesa' ? (
-                        <><Smartphone className="w-3 h-3 mr-1" /> MPESA</>
-                      ) : (
-                        'COD'
-                      )}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{getStatusBadge(order.paymentStatus)}</TableCell>
-                  <TableCell className="hidden lg:table-cell text-muted-foreground text-sm">
-                    {formatDate(order.createdAt)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setSelectedOrder(order)}
-                    >
-                      <Eye className="w-4 h-4" />
-                    </Button>
+              {isLoadingOrders ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="h-32 text-center">
+                    <div className="flex items-center justify-center gap-2">
+                      <div className="w-5 h-5 border-2 border-gold border-t-transparent rounded-full animate-spin" />
+                      Loading orders...
+                    </div>
                   </TableCell>
                 </TableRow>
-              ))}
-              {filteredOrders.length === 0 && (
+              ) : filteredOrders.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="h-32 text-center text-muted-foreground">
                     No orders found
                   </TableCell>
                 </TableRow>
+              ) : (
+                filteredOrders.map((order) => (
+                  <TableRow key={order.id} className="hover:bg-muted/20">
+                    <TableCell className="font-mono font-medium">{order.order_reference}</TableCell>
+                    <TableCell>{order.customer_name}</TableCell>
+                    <TableCell className="hidden md:table-cell text-muted-foreground">
+                      {order.phone_number}
+                    </TableCell>
+                    <TableCell className="font-semibold text-gold">
+                      {formatPrice(order.total_amount)}
+                    </TableCell>
+                    <TableCell className="hidden lg:table-cell">
+                      <Badge variant="outline" className={cn(
+                        order.payment_method === 'MPESA' && "border-success/50 text-success",
+                        order.payment_method === 'COD' && "border-muted-foreground"
+                      )}>
+                        {order.payment_method === 'MPESA' ? (
+                          <><Smartphone className="w-3 h-3 mr-1" /> MPESA</>
+                        ) : (
+                          'COD'
+                        )}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{getStatusBadge(order.payment_status)}</TableCell>
+                    <TableCell className="hidden lg:table-cell text-muted-foreground text-sm">
+                      {formatDate(order.created_at)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setSelectedOrder(order)}
+                      >
+                        <Eye className="w-4 h-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))
               )}
             </TableBody>
           </Table>
@@ -380,16 +452,19 @@ export default function Admin() {
               <DialogHeader>
                 <DialogTitle className="font-serif flex items-center gap-2">
                   <Package className="w-5 h-5 text-gold" />
-                  Order {selectedOrder.id}
+                  Order {selectedOrder.order_reference}
                 </DialogTitle>
               </DialogHeader>
 
               <div className="space-y-4">
                 {/* Status */}
-                <div className="flex items-center justify-between">
-                  {getStatusBadge(selectedOrder.paymentStatus)}
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex gap-2">
+                    {getStatusBadge(selectedOrder.payment_status)}
+                    {getOrderStatusBadge(selectedOrder.order_status)}
+                  </div>
                   <span className="text-sm text-muted-foreground">
-                    {formatDate(selectedOrder.createdAt)}
+                    {formatDate(selectedOrder.created_at)}
                   </span>
                 </div>
 
@@ -402,12 +477,12 @@ export default function Admin() {
                   </h4>
                   <div className="space-y-1">
                     <p className="flex items-center gap-2">
-                      <Users className="w-4 h-4 text-muted-foreground" />
-                      {selectedOrder.customer}
+                      <span className="w-4 h-4 text-muted-foreground">👤</span>
+                      {selectedOrder.customer_name}
                     </p>
                     <p className="flex items-center gap-2">
                       <Phone className="w-4 h-4 text-muted-foreground" />
-                      {selectedOrder.phone}
+                      {selectedOrder.phone_number}
                     </p>
                     {selectedOrder.email && (
                       <p className="flex items-center gap-2">
@@ -417,7 +492,7 @@ export default function Admin() {
                     )}
                     <p className="flex items-center gap-2">
                       <MapPin className="w-4 h-4 text-muted-foreground" />
-                      {selectedOrder.address}
+                      {selectedOrder.address_text}
                     </p>
                     {selectedOrder.notes && (
                       <p className="flex items-center gap-2">
@@ -436,17 +511,17 @@ export default function Admin() {
                     Items
                   </h4>
                   <div className="space-y-2">
-                    {selectedOrder.items.map((item, i) => (
-                      <div key={i} className="flex justify-between text-sm">
-                        <span>{item.name} × {item.qty}</span>
-                        <span className="font-medium">{formatPrice(item.price * item.qty)}</span>
+                    {selectedOrder.order_items?.map((item) => (
+                      <div key={item.id} className="flex justify-between text-sm">
+                        <span>{item.product_name} {item.product_size && `(${item.product_size})`} × {item.quantity}</span>
+                        <span className="font-medium">{formatPrice(item.total_price)}</span>
                       </div>
                     ))}
                   </div>
                   <Separator />
                   <div className="flex justify-between font-bold">
                     <span>Total</span>
-                    <span className="text-gold">{formatPrice(selectedOrder.amount)}</span>
+                    <span className="text-gold">{formatPrice(selectedOrder.total_amount)}</span>
                   </div>
                 </div>
 
@@ -460,29 +535,41 @@ export default function Admin() {
                   <div className="bg-muted/30 rounded-lg p-3 space-y-1 text-sm">
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">Method</span>
-                      <span className="font-medium uppercase">{selectedOrder.paymentMethod}</span>
+                      <span>{selectedOrder.payment_method}</span>
                     </div>
-                    {selectedOrder.mpesaReceipt && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Status</span>
+                      <span>{selectedOrder.payment_status}</span>
+                    </div>
+                    {selectedOrder.payments?.[0]?.mpesa_receipt && (
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">MPESA Receipt</span>
-                        <span className="font-mono font-medium text-success">{selectedOrder.mpesaReceipt}</span>
+                        <span className="font-mono text-success">{selectedOrder.payments[0].mpesa_receipt}</span>
                       </div>
                     )}
-                    {selectedOrder.paymentTime && (
+                    {selectedOrder.payments?.[0]?.paid_at && (
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Payment Time</span>
-                        <span>{formatDate(selectedOrder.paymentTime)}</span>
+                        <span className="text-muted-foreground">Paid At</span>
+                        <span>{formatDate(selectedOrder.payments[0].paid_at)}</span>
                       </div>
                     )}
                   </div>
                 </div>
 
                 {/* Actions */}
-                {selectedOrder.paymentMethod === 'cod' && selectedOrder.paymentStatus === 'pending' && (
-                  <Button className="w-full bg-gradient-to-r from-gold to-accent text-primary-foreground">
-                    <CheckCircle className="w-4 h-4 mr-2" />
-                    Mark as Delivered & Paid
-                  </Button>
+                {selectedOrder.order_status !== 'DELIVERED' && selectedOrder.order_status !== 'CANCELLED' && (
+                  <>
+                    <Separator />
+                    <div className="flex gap-2">
+                      <Button 
+                        className="flex-1 bg-success hover:bg-success/90"
+                        onClick={() => handleMarkDelivered(selectedOrder.id)}
+                      >
+                        <Truck className="w-4 h-4 mr-2" />
+                        Mark as Delivered
+                      </Button>
+                    </div>
+                  </>
                 )}
               </div>
             </>
