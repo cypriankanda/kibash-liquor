@@ -1,10 +1,11 @@
 import { useNavigate } from 'react-router-dom';
-import { Plus, Minus, Trash2, ShoppingBag, Package } from 'lucide-react';
+import { Plus, Minus, Trash2, ShoppingBag, Package, Truck, Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { useCart } from '@/contexts/CartContext';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { useCart, DeliveryOption } from '@/contexts/CartContext';
 import { cn } from '@/lib/utils';
 
 export function CartDrawer() {
@@ -21,6 +22,7 @@ export function CartDrawer() {
     totalSavings,
     itemCount,
   } = useCart();
+  const { deliveryOption, setDeliveryOption } = useCart();
 
   const formatPrice = (price: number) => `KES ${price.toLocaleString()}`;
 
@@ -145,6 +147,49 @@ export function CartDrawer() {
 
             {/* Cart Summary */}
             <div className="border-t border-border pt-4 space-y-3">
+              {/* Delivery Option */}
+              <div className="space-y-2">
+                <p className="text-sm font-medium">Delivery Option</p>
+                <RadioGroup
+                  value={deliveryOption}
+                  onValueChange={(v) => setDeliveryOption(v as DeliveryOption)}
+                  className="flex gap-2"
+                >
+                  <label
+                    className={cn(
+                      "flex-1 flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-all text-sm",
+                      deliveryOption === 'delivery'
+                        ? "border-gold bg-gold/5"
+                        : "border-border hover:border-gold/50"
+                    )}
+                  >
+                    <RadioGroupItem value="delivery" id="cart-delivery" className="sr-only" />
+                    <Truck className="w-4 h-4 text-gold" />
+                    <div>
+                      <p className="font-medium">Delivery</p>
+                      <p className="text-xs text-muted-foreground">KES 100</p>
+                    </div>
+                  </label>
+                  <label
+                    className={cn(
+                      "flex-1 flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-all text-sm",
+                      deliveryOption === 'pickup'
+                        ? "border-gold bg-gold/5"
+                        : "border-border hover:border-gold/50"
+                    )}
+                  >
+                    <RadioGroupItem value="pickup" id="cart-pickup" className="sr-only" />
+                    <Store className="w-4 h-4 text-gold" />
+                    <div>
+                      <p className="font-medium">Pickup</p>
+                      <p className="text-xs text-muted-foreground">FREE</p>
+                    </div>
+                  </label>
+                </RadioGroup>
+              </div>
+
+              <Separator />
+
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Subtotal</span>
                 <span className="font-medium">{formatPrice(subtotal)}</span>
@@ -159,7 +204,9 @@ export function CartDrawer() {
 
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Delivery</span>
-                <span className="text-gold font-medium">FREE</span>
+                <span className={cn("font-medium", deliveryFee === 0 && "text-gold")}>
+                  {deliveryFee === 0 ? 'FREE' : formatPrice(deliveryFee)}
+                </span>
               </div>
 
               <Separator />
@@ -170,7 +217,9 @@ export function CartDrawer() {
               </div>
 
               <p className="text-xs text-muted-foreground text-center">
-                Free delivery within Ngong Town
+                {deliveryOption === 'delivery' 
+                  ? 'Delivery within Ngong area (KES 100)' 
+                  : 'Pick up from our store in Ngong Town'}
               </p>
 
               <Button

@@ -144,7 +144,7 @@ export default function Index() {
       {/* Footer */}
       <footer className="border-t border-border bg-muted/20 py-8 mt-12">
         <div className="container">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-gold to-accent flex items-center justify-center">
@@ -155,10 +155,17 @@ export default function Index() {
               <p className="text-sm text-muted-foreground">
                 Ngong Town's finest selection of premium spirits.
               </p>
+              <p className="text-xs text-muted-foreground mt-2">
+                📍 Delivery: KES 100 within Ngong area | Free pickup available
+              </p>
             </div>
-            <div className="text-sm text-muted-foreground">
+            <div className="text-sm text-muted-foreground md:text-right">
               <p>© {new Date().getFullYear()} Kibash Ventures LTD. All rights reserved.</p>
               <p className="mt-1">Drink Responsibly. Must be 18+ to purchase.</p>
+              <div className="mt-3 pt-3 border-t border-border/50">
+                <p className="text-xs">Developed by <span className="text-foreground font-medium">Cyprian Kanda</span></p>
+                <p className="text-xs mt-1">📞 0714714405 | ✉️ cyprianboit@gmail.com</p>
+              </div>
             </div>
           </div>
         </div>
