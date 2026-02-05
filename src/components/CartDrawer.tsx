@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom';
-import { X, Plus, Minus, Trash2, ShoppingBag, Package } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Minus, Trash2, ShoppingBag, Package } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Separator } from '@/components/ui/separator';
@@ -8,6 +8,7 @@ import { useCart } from '@/contexts/CartContext';
 import { cn } from '@/lib/utils';
 
 export function CartDrawer() {
+  const navigate = useNavigate();
   const {
     items,
     isOpen,
@@ -22,6 +23,11 @@ export function CartDrawer() {
   } = useCart();
 
   const formatPrice = (price: number) => `KES ${price.toLocaleString()}`;
+
+  const handleCheckout = () => {
+    closeCart();
+    navigate('/checkout');
+  };
 
   return (
     <Sheet open={isOpen} onOpenChange={closeCart}>
@@ -168,13 +174,10 @@ export function CartDrawer() {
               </p>
 
               <Button
-                asChild
                 className="w-full h-12 bg-gradient-to-r from-gold to-accent text-primary-foreground text-base font-semibold hover:opacity-90"
-                onClick={closeCart}
+                onClick={handleCheckout}
               >
-                <Link to="/checkout">
-                  Proceed to Checkout
-                </Link>
+                Proceed to Checkout
               </Button>
 
               <Button
