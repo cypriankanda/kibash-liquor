@@ -48,9 +48,9 @@ export function Header({ onSearch, showSearch = true }: HeaderProps) {
             <span className="text-gold">• Free delivery within Ngong</span>
           </div>
           <div className="flex items-center gap-4">
-            <a href="tel:+254700000000" className="flex items-center gap-1 hover:text-gold transition-colors">
+            <a href="tel:+254759377437" className="flex items-center gap-1 hover:text-gold transition-colors">
               <Phone className="w-3 h-3" />
-              +254 700 000 000
+              +254 759 377 437
             </a>
           </div>
         </div>

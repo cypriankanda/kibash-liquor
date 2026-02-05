@@ -111,6 +111,19 @@ export default {
           "50%": { transform: "scale(1.1)" },
           "100%": { transform: "scale(1)" },
         },
+        // New hero section animations
+        "subtle-zoom": {
+          "0%, 100%": { transform: "scale(1.05)" },
+          "50%": { transform: "scale(1.08)" },
+        },
+        "gradient": {
+          "0%, 100%": { backgroundPosition: "0% 50%" },
+          "50%": { backgroundPosition: "100% 50%" },
+        },
+        "scroll": {
+          "0%": { transform: "translateY(0)", opacity: "1" },
+          "100%": { transform: "translateY(12px)", opacity: "0" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -119,6 +132,10 @@ export default {
         "slide-in-right": "slide-in-right 0.3s ease-out",
         "pulse-glow": "pulse-glow 2s ease-in-out infinite",
         "count-down": "count-down 1s ease-in-out infinite",
+        // New hero section animations
+        "subtle-zoom": "subtle-zoom 20s ease-in-out infinite",
+        "gradient": "gradient 3s ease infinite",
+        "scroll": "scroll 2s ease-in-out infinite",
       },
       backgroundImage: {
         "gradient-gold": "linear-gradient(135deg, hsl(38 92% 50%), hsl(32 95% 44%))",
