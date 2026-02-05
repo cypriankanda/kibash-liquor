@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useReducer, useEffect } from 'react';
 import { Product } from '@/data/products';
 
+export type DeliveryOption = 'delivery' | 'pickup';
+
 export interface CartItem {
   product: Product;
   quantity: number;
@@ -9,6 +11,7 @@ export interface CartItem {
 interface CartState {
   items: CartItem[];
   isOpen: boolean;
+  deliveryOption: DeliveryOption;
 }
 
 type CartAction =
@@ -18,17 +21,20 @@ type CartAction =
   | { type: 'CLEAR_CART' }
   | { type: 'TOGGLE_CART' }
   | { type: 'CLOSE_CART' }
-  | { type: 'LOAD_CART'; items: CartItem[] };
+  | { type: 'LOAD_CART'; items: CartItem[] }
+  | { type: 'SET_DELIVERY_OPTION'; option: DeliveryOption };
 
 interface CartContextType {
   items: CartItem[];
   isOpen: boolean;
+  deliveryOption: DeliveryOption;
   addItem: (product: Product) => void;
   removeItem: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
   toggleCart: () => void;
   closeCart: () => void;
+  setDeliveryOption: (option: DeliveryOption) => void;
   itemCount: number;
   subtotal: number;
   deliveryFee: number;
@@ -98,6 +104,9 @@ function cartReducer(state: CartState, action: CartAction): CartState {
     case 'LOAD_CART':
       return { ...state, items: action.items };
     
+    case 'SET_DELIVERY_OPTION':
+      return { ...state, deliveryOption: action.option };
+    
     default:
       return state;
   }
@@ -106,7 +115,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
 const CART_STORAGE_KEY = 'kibash-cart';
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(cartReducer, { items: [], isOpen: false });
+  const [state, dispatch] = useReducer(cartReducer, { items: [], isOpen: false, deliveryOption: 'delivery' });
 
   // Load cart from localStorage on mount
   useEffect(() => {
@@ -144,13 +153,14 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     return sum;
   }, 0);
 
-  // Free delivery within Ngong Town
-  const deliveryFee = 0;
+  // Delivery fee: 100 KES for delivery, 0 for pickup
+  const deliveryFee = state.deliveryOption === 'delivery' ? 100 : 0;
   const total = subtotal + deliveryFee;
 
   const value: CartContextType = {
     items: state.items,
     isOpen: state.isOpen,
+    deliveryOption: state.deliveryOption,
     addItem: (product) => dispatch({ type: 'ADD_ITEM', product }),
     removeItem: (productId) => dispatch({ type: 'REMOVE_ITEM', productId }),
     updateQuantity: (productId, quantity) => 
@@ -158,6 +168,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     clearCart: () => dispatch({ type: 'CLEAR_CART' }),
     toggleCart: () => dispatch({ type: 'TOGGLE_CART' }),
     closeCart: () => dispatch({ type: 'CLOSE_CART' }),
+    setDeliveryOption: (option) => dispatch({ type: 'SET_DELIVERY_OPTION', option }),
     itemCount,
     subtotal,
     deliveryFee,

@@ -1,16 +1,16 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, MapPin, Phone, User, Mail, FileText, CreditCard, Banknote, Package, CheckCircle, Loader2 } from 'lucide-react';
+import { ArrowLeft, MapPin, Phone, User, Mail, FileText, CreditCard, Banknote, Package, CheckCircle, Loader2, Truck, Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
-import { useCart } from '@/contexts/CartContext';
+import { useCart, DeliveryOption } from '@/contexts/CartContext';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { createOrder, initiatePayment, getOrderStatus } from '@/lib/orders';
+import { createOrder, initiatePayment, getOrderStatus, markPaymentFailed } from '@/lib/orders';
 
 type PaymentMethod = 'MPESA' | 'COD';
 
@@ -23,7 +23,7 @@ interface CheckoutForm {
 }
 
 export default function Checkout() {
-  const { items, subtotal, total, totalSavings, clearCart } = useCart();
+  const { items, subtotal, total, totalSavings, clearCart, deliveryOption, setDeliveryOption, deliveryFee } = useCart();
   const navigate = useNavigate();
   const { toast } = useToast();
   
@@ -99,7 +99,10 @@ export default function Checkout() {
     }
     
     if (!form.address.trim()) {
-      newErrors.address = 'Delivery address is required';
+      // Only require address for delivery, not pickup
+      if (deliveryOption === 'delivery') {
+        newErrors.address = 'Delivery address is required';
+      }
     }
 
     setErrors(newErrors);
@@ -222,6 +225,25 @@ export default function Checkout() {
           <p className="text-xs text-muted-foreground">
             This page will automatically update once payment is confirmed.
           </p>
+
+          <Button
+            variant="outline"
+            className="mt-4"
+            onClick={async () => {
+              // Mark payment as failed when user cancels
+              if (currentOrderId) {
+                await markPaymentFailed(currentOrderId);
+              }
+              setAwaitingPayment(false);
+              setIsProcessing(false);
+              toast({
+                title: 'Payment Cancelled',
+                description: 'The payment has been cancelled. You can try again.',
+              });
+            }}
+          >
+            Cancel & Try Again
+          </Button>
         </div>
       </div>
     );
@@ -384,7 +406,7 @@ export default function Checkout() {
                     )}
                     <p className="text-xs text-gold mt-1 flex items-center gap-1">
                       <MapPin className="w-3 h-3" />
-                      Free delivery within Ngong Town
+                      Delivery fee: KES 100 within Ngong area
                     </p>
                   </div>
 
@@ -408,9 +430,58 @@ export default function Checkout() {
               <div className="bg-card border border-border rounded-xl p-6">
                 <h2 className="font-serif text-xl font-semibold mb-4 flex items-center gap-2">
                   <CreditCard className="w-5 h-5 text-gold" />
-                  Payment Method
+                  Delivery & Payment
                 </h2>
 
+                {/* Delivery Option */}
+                <div className="mb-6">
+                  <p className="text-sm font-medium mb-3">How would you like to receive your order?</p>
+                  <RadioGroup
+                    value={deliveryOption}
+                    onValueChange={(v) => setDeliveryOption(v as DeliveryOption)}
+                    className="grid grid-cols-2 gap-3"
+                  >
+                    <label
+                      className={cn(
+                        "flex flex-col items-center gap-2 p-4 rounded-lg border cursor-pointer transition-all text-center",
+                        deliveryOption === 'delivery'
+                          ? "border-gold bg-gold/5"
+                          : "border-border hover:border-gold/50"
+                      )}
+                    >
+                      <RadioGroupItem value="delivery" id="checkout-delivery" className="sr-only" />
+                      <Truck className="w-6 h-6 text-gold" />
+                      <div>
+                        <p className="font-semibold">Delivery</p>
+                        <p className="text-xs text-muted-foreground">KES 100</p>
+                      </div>
+                    </label>
+                    <label
+                      className={cn(
+                        "flex flex-col items-center gap-2 p-4 rounded-lg border cursor-pointer transition-all text-center",
+                        deliveryOption === 'pickup'
+                          ? "border-gold bg-gold/5"
+                          : "border-border hover:border-gold/50"
+                      )}
+                    >
+                      <RadioGroupItem value="pickup" id="checkout-pickup" className="sr-only" />
+                      <Store className="w-6 h-6 text-gold" />
+                      <div>
+                        <p className="font-semibold">Pickup</p>
+                        <p className="text-xs text-muted-foreground">FREE</p>
+                      </div>
+                    </label>
+                  </RadioGroup>
+                  {deliveryOption === 'pickup' && (
+                    <p className="text-xs text-muted-foreground mt-2 text-center">
+                      📍 Pick up from our store in Ngong Town
+                    </p>
+                  )}
+                </div>
+
+                <Separator className="mb-4" />
+
+                <p className="text-sm font-medium mb-3">When would you like to pay?</p>
                 <RadioGroup
                   value={paymentMethod}
                   onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}
@@ -427,13 +498,13 @@ export default function Checkout() {
                     <RadioGroupItem value="MPESA" id="mpesa" />
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold text-success">M-PESA</span>
+                        <span className="font-semibold text-success">Pay Now (M-PESA)</span>
                         <span className="text-xs bg-success/20 text-success px-2 py-0.5 rounded-full">
                           Recommended
                         </span>
                       </div>
                       <p className="text-sm text-muted-foreground mt-0.5">
-                        Pay instantly via MPESA STK Push
+                        Pay now via MPESA STK Push
                       </p>
                     </div>
                   </label>
@@ -450,10 +521,10 @@ export default function Checkout() {
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <Banknote className="w-5 h-5" />
-                        <span className="font-semibold">Cash on Delivery</span>
+                        <span className="font-semibold">Pay on {deliveryOption === 'pickup' ? 'Pickup' : 'Delivery'}</span>
                       </div>
                       <p className="text-sm text-muted-foreground mt-0.5">
-                        Pay when you receive your order
+                        Pay the rider when you receive your order
                       </p>
                     </div>
                   </label>
@@ -521,7 +592,9 @@ export default function Checkout() {
                 )}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Delivery</span>
-                  <span className="text-gold">FREE</span>
+                  <span className={cn(deliveryFee === 0 && "text-gold")}>
+                    {deliveryFee === 0 ? 'FREE (Pickup)' : formatPrice(deliveryFee)}
+                  </span>
                 </div>
               </div>
 

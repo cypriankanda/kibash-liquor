@@ -167,3 +167,19 @@ export async function updateOrderStatus(orderId: string, orderStatus: 'NEW' | 'P
 
   return { error };
 }
+
+export async function markPaymentFailed(orderId: string) {
+  // Update order payment status
+  const { error: orderError } = await supabase
+    .from('orders')
+    .update({ payment_status: 'FAILED' })
+    .eq('id', orderId);
+
+  // Update payment record if exists
+  const { error: paymentError } = await supabase
+    .from('payments')
+    .update({ status: 'FAILED' })
+    .eq('order_id', orderId);
+
+  return { error: orderError || paymentError };
+}
