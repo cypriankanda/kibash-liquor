@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { useCart } from '@/contexts/CartContext';
+import { ThemeToggle } from '@/components/ThemeToggle';
 import { cn } from '@/lib/utils';
 
 interface HeaderProps {
@@ -21,6 +22,11 @@ export function Header({ onSearch, showSearch = true }: HeaderProps) {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     onSearch?.(searchQuery);
+  };
+
+  const handleSearchChange = (value: string) => {
+    setSearchQuery(value);
+    onSearch?.(value);
   };
 
   const navLinks = [
@@ -78,7 +84,7 @@ export function Header({ onSearch, showSearch = true }: HeaderProps) {
                 type="search"
                 placeholder="Search drinks..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => handleSearchChange(e.target.value)}
                 className="pl-10 bg-muted/50 border-border/50 focus:border-gold/50 focus:ring-gold/20"
               />
             </div>
@@ -104,7 +110,8 @@ export function Header({ onSearch, showSearch = true }: HeaderProps) {
         </nav>
 
         {/* Actions */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
           {/* Cart Button */}
           <Button
             variant="ghost"

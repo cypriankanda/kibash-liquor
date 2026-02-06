@@ -1,13 +1,50 @@
- import { supabase } from '@/integrations/supabase/client';
- 
- export async function updateProductStock(productId: string, newStock: number) {
-   const { error } = await supabase
-     .from('products')
-     .update({ stock: newStock })
-     .eq('id', productId);
-   
-   return { error };
- }
+import { supabase } from '@/integrations/supabase/client';
+
+export async function updateProductStock(productId: string, newStock: number) {
+  const { error } = await supabase
+    .from('products')
+    .update({ stock: newStock })
+    .eq('id', productId);
+  
+  return { error };
+}
+
+export async function updateProductName(productId: string, newName: string) {
+  const { error } = await supabase
+    .from('products')
+    .update({ name: newName })
+    .eq('id', productId);
+  
+  return { error };
+}
+
+export async function importProductsToDb(items: Array<{ name: string; stock: number; price: number; category: string; size: string }>) {
+  // Delete existing products first
+  const { error: deleteError } = await supabase
+    .from('products')
+    .delete()
+    .neq('id', '00000000-0000-0000-0000-000000000000'); // delete all
+
+  if (deleteError) return { error: deleteError };
+
+  // Insert in batches of 50
+  const batchSize = 50;
+  for (let i = 0; i < items.length; i += batchSize) {
+    const batch = items.slice(i, i + batchSize).map(item => ({
+      name: item.name,
+      category: item.category,
+      size: item.size,
+      price: item.price,
+      stock: Math.max(0, item.stock),
+      is_active: true,
+    }));
+
+    const { error } = await supabase.from('products').insert(batch);
+    if (error) return { error };
+  }
+
+  return { error: null };
+}
  
  export async function updateProductPrice(productId: string, newPrice: number, newOriginalPrice?: number | null) {
    const updateData: { price: number; original_price?: number | null } = { price: newPrice };
