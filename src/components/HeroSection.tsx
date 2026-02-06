@@ -98,12 +98,6 @@ export function HeroSection() {
         </div>
       </div>
 
-      {/* Scroll indicator */}
-      <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 hidden md:block animate-bounce">
-        <div className="w-6 h-10 rounded-full border-2 border-amber-500/50 flex items-start justify-center p-2">
-          <div className="w-1.5 h-3 bg-amber-400 rounded-full animate-[scroll_2s_ease-in-out_infinite]" />
-        </div>
-      </div>
     </section>
   );
 }
