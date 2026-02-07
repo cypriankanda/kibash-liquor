@@ -40,7 +40,8 @@ export function ProductCard({ product, featured = false }: ProductCardProps) {
       className={cn(
         "group relative bg-card rounded-xl overflow-hidden card-hover",
         "border border-border/50 hover:border-gold/30",
-        featured && "md:col-span-2 md:row-span-2"
+        featured && "md:col-span-2 md:row-span-2",
+        isOutOfStock && "opacity-60"
       )}
     >
       {/* Discount Badge */}
@@ -52,8 +53,14 @@ export function ProductCard({ product, featured = false }: ProductCardProps) {
 
       {/* Stock indicator */}
       {product.stock <= 5 && product.stock > 0 && (
-        <div className="absolute top-3 right-3 z-10 px-2 py-0.5 text-xs font-medium rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">
+        <div className="absolute top-3 right-3 z-10 px-2 py-0.5 text-xs font-medium rounded-full bg-gold/20 text-gold border border-gold/30">
           Only {product.stock} left
+        </div>
+      )}
+
+      {isOutOfStock && (
+        <div className="absolute top-3 right-3 z-10 px-2 py-0.5 text-xs font-medium rounded-full bg-destructive/20 text-destructive border border-destructive/30">
+          Out of Stock
         </div>
       )}
 
