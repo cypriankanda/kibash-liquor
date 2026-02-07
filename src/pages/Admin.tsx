@@ -53,8 +53,9 @@
  import { Separator } from '@/components/ui/separator';
  import { cn } from '@/lib/utils';
  import { useAuth } from '@/contexts/AuthContext';
- import { getAllOrders, updateOrderStatus } from '@/lib/orders';
- import { getAllProducts, updateProductStock, updateProductPrice, getSalesReport, SalesData } from '@/lib/products';
+import { getAllOrders, updateOrderStatus } from '@/lib/orders';
+import { getAllProducts, updateProductStock, updateProductPrice, updateProductName, importProductsToDb, getSalesReport, SalesData } from '@/lib/products';
+import { fullInventory } from '@/data/fullInventory';
  import { useToast } from '@/hooks/use-toast';
  
  type PaymentStatus = 'all' | 'PAID' | 'PENDING' | 'FAILED' | 'QUEUED';
@@ -115,10 +116,12 @@
    const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
    const [activeTab, setActiveTab] = useState('orders');
  
-   // Product editing state
-   const [editingProductId, setEditingProductId] = useState<string | null>(null);
-   const [editStock, setEditStock] = useState<number>(0);
-   const [editPrice, setEditPrice] = useState<number>(0);
+    // Product editing state
+    const [editingProductId, setEditingProductId] = useState<string | null>(null);
+    const [editStock, setEditStock] = useState<number>(0);
+    const [editPrice, setEditPrice] = useState<number>(0);
+    const [editName, setEditName] = useState<string>('');
+    const [isImporting, setIsImporting] = useState(false);
  
    // Sales report state
    const [reportPeriod, setReportPeriod] = useState<ReportPeriod>('today');
@@ -244,7 +247,7 @@
        case 'PENDING':
        case 'QUEUED':
          return (
-           <Badge className="bg-amber-500/20 text-amber-400 hover:bg-amber-500/30">
+           <Badge className="bg-gold/20 text-gold hover:bg-gold/30">
              <Clock className="w-3 h-3 mr-1" /> {status === 'QUEUED' ? 'Processing' : 'Pending'}
            </Badge>
          );
@@ -264,7 +267,7 @@
        case 'NEW':
          return <Badge variant="outline">New</Badge>;
        case 'PROCESSING':
-         return <Badge className="bg-blue-500/20 text-blue-400">Processing</Badge>;
+         return <Badge className="bg-primary/20 text-primary">Processing</Badge>;
        case 'DELIVERED':
          return <Badge className="bg-success/20 text-success">Delivered</Badge>;
        case 'CANCELLED':
@@ -292,31 +295,52 @@
      }
    };
  
-   const handleSaveProduct = async (productId: string) => {
-     const { error: stockError } = await updateProductStock(productId, editStock);
-     const { error: priceError } = await updateProductPrice(productId, editPrice);
-     
-     if (stockError || priceError) {
-       toast({
-         title: 'Error updating product',
-         description: 'Could not update product. Please try again.',
-         variant: 'destructive',
-       });
-     } else {
-       toast({
-         title: 'Product Updated',
-         description: 'Stock and price have been updated.',
-       });
-       setEditingProductId(null);
-       fetchProducts();
-     }
-   };
- 
-   const startEditingProduct = (product: Product) => {
-     setEditingProductId(product.id);
-     setEditStock(product.stock);
-     setEditPrice(product.price);
-   };
+    const handleSaveProduct = async (productId: string) => {
+      const { error: nameError } = await updateProductName(productId, editName);
+      const { error: stockError } = await updateProductStock(productId, editStock);
+      const { error: priceError } = await updateProductPrice(productId, editPrice);
+      
+      if (nameError || stockError || priceError) {
+        toast({
+          title: 'Error updating product',
+          description: 'Could not update product. Please try again.',
+          variant: 'destructive',
+        });
+      } else {
+        toast({
+          title: 'Product Updated',
+          description: 'Name, stock and price have been updated.',
+        });
+        setEditingProductId(null);
+        fetchProducts();
+      }
+    };
+
+    const startEditingProduct = (product: Product) => {
+      setEditingProductId(product.id);
+      setEditName(product.name);
+      setEditStock(product.stock);
+      setEditPrice(product.price);
+    };
+
+    const handleImportProducts = async () => {
+      setIsImporting(true);
+      const { error } = await importProductsToDb(fullInventory);
+      if (error) {
+        toast({
+          title: 'Import Failed',
+          description: 'Could not import products. Please try again.',
+          variant: 'destructive',
+        });
+      } else {
+        toast({
+          title: 'Products Imported',
+          description: `${fullInventory.length} products have been imported successfully.`,
+        });
+        fetchProducts();
+      }
+      setIsImporting(false);
+    };
  
    const exportToCSV = () => {
      const headers = ['Order ID', 'Customer', 'Phone', 'Email', 'Address', 'Amount', 'Payment Method', 'Payment Status', 'Order Status', 'MPESA Receipt', 'Order Date'];
@@ -432,8 +456,8 @@
            
            <div className="bg-card border border-border rounded-xl p-4">
              <div className="flex items-center gap-3">
-               <div className="w-10 h-10 rounded-lg bg-amber-500/20 flex items-center justify-center">
-                 <Clock className="w-5 h-5 text-amber-500" />
+                <div className="w-10 h-10 rounded-lg bg-gold/20 flex items-center justify-center">
+                  <Clock className="w-5 h-5 text-gold" />
                </div>
                <div>
                  <p className="text-sm text-muted-foreground">Pending</p>
@@ -613,12 +637,25 @@
                      className="pl-10"
                    />
                  </div>
-                 <Button variant="outline" onClick={fetchProducts} disabled={isLoadingProducts}>
-                   <RefreshCw className={cn("w-4 h-4 mr-2", isLoadingProducts && "animate-spin")} />
-                   Refresh
-                 </Button>
-               </div>
-             </div>
+                  <Button variant="outline" onClick={fetchProducts} disabled={isLoadingProducts}>
+                    <RefreshCw className={cn("w-4 h-4 mr-2", isLoadingProducts && "animate-spin")} />
+                    Refresh
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    onClick={handleImportProducts} 
+                    disabled={isImporting}
+                    className="border-gold/50 text-gold hover:bg-gold/10"
+                  >
+                    {isImporting ? (
+                      <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                    ) : (
+                      <Download className="w-4 h-4 mr-2" />
+                    )}
+                    Import Inventory ({fullInventory.length})
+                   </Button>
+                </div>
+              </div>
  
              <div className="bg-card border border-border rounded-xl overflow-hidden">
                <Table>
@@ -652,7 +689,18 @@
                    ) : (
                      filteredProducts.map((product) => (
                        <TableRow key={product.id} className="hover:bg-muted/20">
-                         <TableCell className="font-medium">{product.name}</TableCell>
+                          <TableCell className="font-medium max-w-[200px]">
+                            {editingProductId === product.id ? (
+                              <Input
+                                type="text"
+                                value={editName}
+                                onChange={(e) => setEditName(e.target.value)}
+                                className="h-8"
+                              />
+                            ) : (
+                              <span className="truncate block">{product.name}</span>
+                            )}
+                          </TableCell>
                          <TableCell className="capitalize text-muted-foreground">{product.category}</TableCell>
                          <TableCell>{product.size || '-'}</TableCell>
                          <TableCell>
@@ -679,7 +727,7 @@
                              <span className={cn(
                                "font-medium",
                                product.stock === 0 && "text-destructive",
-                               product.stock > 0 && product.stock <= 5 && "text-amber-500"
+                               product.stock > 0 && product.stock <= 5 && "text-gold"
                              )}>
                                {product.stock}
                              </span>
