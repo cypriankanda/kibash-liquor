@@ -5,6 +5,7 @@ import { CategoryTabs } from '@/components/CategoryTabs';
 import { ProductCard } from '@/components/ProductCard';
 import { LastMinuteDeals } from '@/components/LastMinuteDeals';
 import { MobileCartBar } from '@/components/MobileCartBar';
+import { WhatsAppButton } from '@/components/WhatsAppButton';
 import { 
   products, 
   getFeaturedProducts,
@@ -12,49 +13,72 @@ import {
   categoryLabels,
   searchProducts
 } from '@/data/products';
-import { Package } from 'lucide-react';
+import { Package, ArrowUpDown } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+
+type SortOption = 'default' | 'price-low' | 'price-high' | 'name-az' | 'name-za';
 
 export default function Index() {
   const [activeCategory, setActiveCategory] = useState<ProductCategory | 'all'>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState<SortOption>('default');
+  const [showOutOfStock, setShowOutOfStock] = useState(false);
 
   const filteredProducts = useMemo(() => {
-    let result = products.filter(p => p.stock > 0);
+    let result = searchQuery ? searchProducts(searchQuery) : [...products];
     
-    if (searchQuery) {
-      result = searchProducts(searchQuery);
+    if (!showOutOfStock) {
+      result = result.filter(p => p.stock > 0);
     }
     
     if (activeCategory !== 'all') {
       result = result.filter(p => p.category === activeCategory);
     }
+
+    // Sort
+    switch (sortBy) {
+      case 'price-low':
+        result.sort((a, b) => a.price - b.price);
+        break;
+      case 'price-high':
+        result.sort((a, b) => b.price - a.price);
+        break;
+      case 'name-az':
+        result.sort((a, b) => a.name.localeCompare(b.name));
+        break;
+      case 'name-za':
+        result.sort((a, b) => b.name.localeCompare(a.name));
+        break;
+      default:
+        // In-stock first, then by stock quantity
+        result.sort((a, b) => {
+          if (a.stock > 0 && b.stock === 0) return -1;
+          if (a.stock === 0 && b.stock > 0) return 1;
+          return b.stock - a.stock;
+        });
+    }
     
     return result;
-  }, [activeCategory, searchQuery]);
+  }, [activeCategory, searchQuery, sortBy, showOutOfStock]);
 
   const categoryCounts = useMemo(() => {
+    const source = showOutOfStock ? products : products.filter(p => p.stock > 0);
     const counts: Record<ProductCategory | 'all', number> = {
-      all: products.filter(p => p.stock > 0).length,
-      whiskey: 0,
-      vodka: 0,
-      gin: 0,
-      beer: 0,
-      wine: 0,
-      brandy: 0,
-      rum: 0,
-      'cream-liqueur': 0,
-      cider: 0,
-      'ready-to-drink': 0,
-      'soft-drinks': 0,
-      mixers: 0,
+      all: source.length,
+      whiskey: 0, vodka: 0, gin: 0, beer: 0, wine: 0, brandy: 0,
+      rum: 0, 'cream-liqueur': 0, cider: 0, 'ready-to-drink': 0,
+      'soft-drinks': 0, mixers: 0,
     };
-
-    products.filter(p => p.stock > 0).forEach(p => {
-      counts[p.category]++;
-    });
-
+    source.forEach(p => { counts[p.category]++; });
     return counts;
-  }, []);
+  }, [showOutOfStock]);
 
   const featuredProducts = getFeaturedProducts();
 
@@ -62,7 +86,6 @@ export default function Index() {
     setSearchQuery(query);
     setActiveCategory('all');
     
-    // Scroll to products section
     const productsSection = document.getElementById('products');
     if (productsSection) {
       productsSection.scrollIntoView({ behavior: 'smooth' });
@@ -81,7 +104,7 @@ export default function Index() {
           <LastMinuteDeals />
 
           {/* Featured Products */}
-          {!searchQuery && activeCategory === 'all' && (
+          {!searchQuery && activeCategory === 'all' && sortBy === 'default' && (
             <section className="py-8">
               <h2 className="font-serif text-2xl font-bold text-foreground mb-6">
                 Featured Products
@@ -96,18 +119,47 @@ export default function Index() {
 
           {/* All Products */}
           <section id="products" className="py-8">
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-              <h2 className="font-serif text-2xl font-bold text-foreground">
-                {searchQuery 
-                  ? `Search Results for "${searchQuery}"`
-                  : activeCategory === 'all' 
-                    ? 'All Drinks' 
-                    : categoryLabels[activeCategory]
-                }
-              </h2>
-              <span className="text-sm text-muted-foreground">
-                {filteredProducts.length} products available
-              </span>
+            <div className="flex flex-col gap-4 mb-6">
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <h2 className="font-serif text-2xl font-bold text-foreground">
+                  {searchQuery 
+                    ? `Search Results for "${searchQuery}"`
+                    : activeCategory === 'all' 
+                      ? 'All Drinks' 
+                      : categoryLabels[activeCategory]
+                  }
+                </h2>
+                <div className="flex items-center gap-3 flex-wrap">
+                  <span className="text-sm text-muted-foreground">
+                    {filteredProducts.length} products
+                  </span>
+                  
+                  {/* Sort Selector */}
+                  <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
+                    <SelectTrigger className="w-[160px] h-9 text-sm">
+                      <ArrowUpDown className="w-3 h-3 mr-1" />
+                      <SelectValue placeholder="Sort by" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="default">Default</SelectItem>
+                      <SelectItem value="price-low">Price: Low → High</SelectItem>
+                      <SelectItem value="price-high">Price: High → Low</SelectItem>
+                      <SelectItem value="name-az">Name: A → Z</SelectItem>
+                      <SelectItem value="name-za">Name: Z → A</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  {/* Show out of stock toggle */}
+                  <Button
+                    variant={showOutOfStock ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setShowOutOfStock(!showOutOfStock)}
+                    className={showOutOfStock ? 'bg-gradient-to-r from-gold to-accent text-primary-foreground' : ''}
+                  >
+                    {showOutOfStock ? 'All Items' : 'In Stock Only'}
+                  </Button>
+                </div>
+              </div>
             </div>
 
             {/* Category Tabs */}
@@ -170,6 +222,9 @@ export default function Index() {
           </div>
         </div>
       </footer>
+
+      {/* WhatsApp Button */}
+      <WhatsAppButton />
 
       {/* Mobile Cart Bar */}
       <MobileCartBar />

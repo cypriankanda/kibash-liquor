@@ -31,9 +31,9 @@ export function Header({ onSearch, showSearch = true }: HeaderProps) {
 
   const navLinks = [
     { href: '/', label: 'Shop' },
+    { href: '/track', label: 'Track Order' },
     { href: '/categories', label: 'Categories' },
     { href: '/deals', label: 'Deals' },
-    { href: '/about', label: 'About' },
   ];
 
   const isActive = (href: string) => {

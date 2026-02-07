@@ -9,6 +9,7 @@ import { AgeVerificationModal } from "@/components/AgeVerificationModal";
 import { CartDrawer } from "@/components/CartDrawer";
 import Index from "./pages/Index";
 import Checkout from "./pages/Checkout";
+import TrackOrder from "./pages/TrackOrder";
 import Admin from "./pages/Admin";
 import AdminLogin from "./pages/AdminLogin";
 import NotFound from "./pages/NotFound";
@@ -28,6 +29,7 @@ const App = () => (
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/checkout" element={<Checkout />} />
+              <Route path="/track" element={<TrackOrder />} />
               <Route path="/admin" element={<Admin />} />
               <Route path="/admin/login" element={<AdminLogin />} />
               <Route path="/categories" element={<Index />} />
