@@ -33,6 +33,7 @@ export default function Index() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('default');
   const [showOutOfStock, setShowOutOfStock] = useState(false);
+  const [quickViewProduct, setQuickViewProduct] = useState<import('@/data/products').Product | null>(null);
 
   const filteredProducts = useMemo(() => {
     let result = searchQuery ? searchProducts(searchQuery) : [...products];
