@@ -194,10 +194,17 @@ export default function Index() {
               </div>
             )}
           </section>
+          {/* Recently Viewed */}
+          <RecentlyViewed />
         </div>
       </main>
 
-      {/* Footer */}
+      {/* Quick View Modal */}
+      <ProductQuickView
+        product={quickViewProduct}
+        open={!!quickViewProduct}
+        onClose={() => setQuickViewProduct(null)}
+      />
       <footer className="border-t border-border bg-muted/20 py-8 mt-12">
         <div className="container">
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
