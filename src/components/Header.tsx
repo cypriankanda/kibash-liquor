@@ -145,7 +145,7 @@ export function Header({ onSearch, showSearch = true }: HeaderProps) {
                         type="search"
                         placeholder="Search drinks..."
                         value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
+                        onChange={(e) => handleSearchChange(e.target.value)}
                         className="pl-10 bg-muted/50"
                       />
                     </div>
