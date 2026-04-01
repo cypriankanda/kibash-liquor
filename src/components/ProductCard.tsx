@@ -78,18 +78,32 @@ export function ProductCard({ product, featured = false, onQuickView }: ProductC
         />
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent" />
         
-        {/* Quick add button on hover */}
-        {!isOutOfStock && quantity === 0 && (
-          <Button
-            size="icon"
-            className="absolute bottom-3 right-3 opacity-0 group-hover:opacity-100 transition-all duration-300 
-                       bg-gradient-to-r from-gold to-accent text-primary-foreground 
-                       hover:scale-105 shadow-lg"
-            onClick={handleAdd}
-          >
-            <Plus className="w-4 h-4" />
-          </Button>
-        )}
+        {/* Quick view + add buttons on hover */}
+        <div className="absolute bottom-3 right-3 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-300">
+          {onQuickView && (
+            <Button
+              size="icon"
+              variant="secondary"
+              className="h-8 w-8 bg-background/80 backdrop-blur-sm shadow-lg"
+              onClick={(e) => {
+                e.stopPropagation();
+                addToRecentlyViewed(product.id);
+                onQuickView(product);
+              }}
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </Button>
+          )}
+          {!isOutOfStock && quantity === 0 && (
+            <Button
+              size="icon"
+              className="h-8 w-8 bg-gradient-to-r from-gold to-accent text-primary-foreground hover:scale-105 shadow-lg"
+              onClick={handleAdd}
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Product Info */}
