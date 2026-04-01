@@ -1,6 +1,9 @@
 import { useState, useMemo } from 'react';
 import { Header } from '@/components/Header';
 import { HeroSection } from '@/components/HeroSection';
+import { BackToTop } from '@/components/BackToTop';
+import { ProductQuickView } from '@/components/ProductQuickView';
+import { RecentlyViewed } from '@/components/RecentlyViewed';
 import { CategoryTabs } from '@/components/CategoryTabs';
 import { ProductCard } from '@/components/ProductCard';
 import { LastMinuteDeals } from '@/components/LastMinuteDeals';
