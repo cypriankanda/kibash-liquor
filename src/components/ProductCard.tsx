@@ -1,16 +1,18 @@
-import { Plus, Minus, ShoppingCart } from 'lucide-react';
+import { Plus, Minus, ShoppingCart, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Product } from '@/data/products';
 import { useCart } from '@/contexts/CartContext';
 import { cn } from '@/lib/utils';
 import { getCategoryImage } from '@/lib/categoryImages';
+import { addToRecentlyViewed } from '@/components/RecentlyViewed';
 
 interface ProductCardProps {
   product: Product;
   featured?: boolean;
+  onQuickView?: (product: Product) => void;
 }
 
-export function ProductCard({ product, featured = false }: ProductCardProps) {
+export function ProductCard({ product, featured = false, onQuickView }: ProductCardProps) {
   const { items, addItem, updateQuantity } = useCart();
   
   const cartItem = items.find(item => item.product.id === product.id);
