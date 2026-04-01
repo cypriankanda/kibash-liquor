@@ -1,6 +1,9 @@
 import { useState, useMemo } from 'react';
 import { Header } from '@/components/Header';
 import { HeroSection } from '@/components/HeroSection';
+import { BackToTop } from '@/components/BackToTop';
+import { ProductQuickView } from '@/components/ProductQuickView';
+import { RecentlyViewed } from '@/components/RecentlyViewed';
 import { CategoryTabs } from '@/components/CategoryTabs';
 import { ProductCard } from '@/components/ProductCard';
 import { LastMinuteDeals } from '@/components/LastMinuteDeals';
@@ -30,6 +33,7 @@ export default function Index() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('default');
   const [showOutOfStock, setShowOutOfStock] = useState(false);
+  const [quickViewProduct, setQuickViewProduct] = useState<import('@/data/products').Product | null>(null);
 
   const filteredProducts = useMemo(() => {
     let result = searchQuery ? searchProducts(searchQuery) : [...products];
@@ -111,7 +115,7 @@ export default function Index() {
               </h2>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {featuredProducts.slice(0, 4).map((product) => (
-                  <ProductCard key={product.id} product={product} />
+                  <ProductCard key={product.id} product={product} onQuickView={setQuickViewProduct} />
                 ))}
               </div>
             </section>
@@ -175,7 +179,7 @@ export default function Index() {
             {filteredProducts.length > 0 ? (
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
                 {filteredProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} />
+                  <ProductCard key={product.id} product={product} onQuickView={setQuickViewProduct} />
                 ))}
               </div>
             ) : (
@@ -190,10 +194,17 @@ export default function Index() {
               </div>
             )}
           </section>
+          {/* Recently Viewed */}
+          <RecentlyViewed />
         </div>
       </main>
 
-      {/* Footer */}
+      {/* Quick View Modal */}
+      <ProductQuickView
+        product={quickViewProduct}
+        open={!!quickViewProduct}
+        onClose={() => setQuickViewProduct(null)}
+      />
       <footer className="border-t border-border bg-muted/20 py-8 mt-12">
         <div className="container">
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
@@ -225,6 +236,9 @@ export default function Index() {
 
       {/* WhatsApp Button */}
       <WhatsAppButton />
+
+      {/* Back to Top */}
+      <BackToTop />
 
       {/* Mobile Cart Bar */}
       <MobileCartBar />

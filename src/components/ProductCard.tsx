@@ -1,16 +1,18 @@
-import { Plus, Minus, ShoppingCart } from 'lucide-react';
+import { Plus, Minus, ShoppingCart, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Product } from '@/data/products';
 import { useCart } from '@/contexts/CartContext';
 import { cn } from '@/lib/utils';
 import { getCategoryImage } from '@/lib/categoryImages';
+import { addToRecentlyViewed } from '@/components/RecentlyViewed';
 
 interface ProductCardProps {
   product: Product;
   featured?: boolean;
+  onQuickView?: (product: Product) => void;
 }
 
-export function ProductCard({ product, featured = false }: ProductCardProps) {
+export function ProductCard({ product, featured = false, onQuickView }: ProductCardProps) {
   const { items, addItem, updateQuantity } = useCart();
   
   const cartItem = items.find(item => item.product.id === product.id);
@@ -76,18 +78,32 @@ export function ProductCard({ product, featured = false }: ProductCardProps) {
         />
         <div className="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent" />
         
-        {/* Quick add button on hover */}
-        {!isOutOfStock && quantity === 0 && (
-          <Button
-            size="icon"
-            className="absolute bottom-3 right-3 opacity-0 group-hover:opacity-100 transition-all duration-300 
-                       bg-gradient-to-r from-gold to-accent text-primary-foreground 
-                       hover:scale-105 shadow-lg"
-            onClick={handleAdd}
-          >
-            <Plus className="w-4 h-4" />
-          </Button>
-        )}
+        {/* Quick view + add buttons on hover */}
+        <div className="absolute bottom-3 right-3 flex gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-300">
+          {onQuickView && (
+            <Button
+              size="icon"
+              variant="secondary"
+              className="h-8 w-8 bg-background/80 backdrop-blur-sm shadow-lg"
+              onClick={(e) => {
+                e.stopPropagation();
+                addToRecentlyViewed(product.id);
+                onQuickView(product);
+              }}
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </Button>
+          )}
+          {!isOutOfStock && quantity === 0 && (
+            <Button
+              size="icon"
+              className="h-8 w-8 bg-gradient-to-r from-gold to-accent text-primary-foreground hover:scale-105 shadow-lg"
+              onClick={handleAdd}
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Product Info */}
