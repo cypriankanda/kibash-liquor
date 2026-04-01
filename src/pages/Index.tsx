@@ -115,7 +115,7 @@ export default function Index() {
               </h2>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {featuredProducts.slice(0, 4).map((product) => (
-                  <ProductCard key={product.id} product={product} />
+                  <ProductCard key={product.id} product={product} onQuickView={setQuickViewProduct} />
                 ))}
               </div>
             </section>
