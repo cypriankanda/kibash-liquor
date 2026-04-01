@@ -237,6 +237,9 @@ export default function Index() {
       {/* WhatsApp Button */}
       <WhatsAppButton />
 
+      {/* Back to Top */}
+      <BackToTop />
+
       {/* Mobile Cart Bar */}
       <MobileCartBar />
     </div>
