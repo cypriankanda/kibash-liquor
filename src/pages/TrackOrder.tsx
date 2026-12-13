@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { supabase } from '@/integrations/supabase/client';
+import { trackOrders } from '@/lib/orders';
 import { cn } from '@/lib/utils';
 
 interface OrderResult {
@@ -50,30 +50,10 @@ export default function TrackOrder() {
     setHasSearched(true);
 
     try {
-      let query = supabase
-        .from('orders')
-        .select(`
-          id, order_reference, customer_name, phone_number, address_text,
-          total_amount, payment_method, payment_status, order_status, created_at,
-          order_items (id, product_name, product_size, quantity, unit_price, total_price)
-        `)
-        .order('created_at', { ascending: false })
-        .limit(10);
-
-      if (searchType === 'reference') {
-        query = query.ilike('order_reference', `%${searchValue.trim()}%`);
-      } else {
-        query = query.ilike('phone_number', `%${searchValue.trim()}%`);
-      }
-
-      const { data, error } = await query;
-
-      if (error) {
-        console.error('Search error:', error);
-        setOrders([]);
-      } else {
-        setOrders((data || []) as OrderResult[]);
-      }
+      const data = await trackOrders(searchType === 'reference'
+        ? { reference: searchValue.trim() }
+        : { phone: searchValue.trim() });
+      setOrders((data.orders || []) as OrderResult[]);
     } catch (error) {
       console.error('Track order error:', error);
       setOrders([]);

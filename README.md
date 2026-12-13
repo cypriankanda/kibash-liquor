@@ -1,73 +1,28 @@
-# Welcome to your Lovable project
+# Kibash Liquor Store
 
-## Project info
+Vite, React, and TypeScript storefront with an Express API, Neon PostgreSQL, Render hosting, M-PESA checkout through PayHero, and card checkout through Paystack.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+## Local development
 
-## How can I edit this code?
+1. Install dependencies with `npm ci`.
+2. Copy `.env.example` to `.env` and fill in `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `SESSION_SECRET`.
+3. Set up the database with `npm run db:setup`.
+4. Start the API with `npm run dev:api` and the storefront with `npm run dev` in separate terminals.
 
-There are several ways of editing your application.
+The development server proxies `/api` requests to the API at port 3000. Admin credentials are configured in environment variables; there is no public account signup.
 
-**Use Lovable**
+## Deploy to Render with Neon
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+The Render web service serves the storefront and API. Neon stores products, orders, order items, and payments. At startup, the service applies `server/schema.sql` and loads `server/inventory.json` if the products table is empty.
 
-Changes made via Lovable will be committed automatically to this repo.
+1. Create a Neon PostgreSQL database and copy its **pooled** connection string.
+2. Create a Render service from this repository using the included `render.yaml` blueprint.
+3. Set `DATABASE_URL`, `ADMIN_EMAIL`, and a strong `ADMIN_PASSWORD` (12 or more characters) in Render. Render generates `SESSION_SECRET`.
+4. Add `PAYHERO_AUTH_TOKEN` for M-PESA and `PAYSTACK_SECRET_KEY` for card payments. Use Paystack's test key while testing, then switch to its live key when ready to accept real payments.
+5. Deploy. Render runs the database setup before starting the API.
 
-**Use your preferred IDE**
+The app uses Render's `RENDER_EXTERNAL_URL` for payment return and callback URLs. Set a `PUBLIC_URL` environment variable if you want to use a custom domain.
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+## Data migration
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
-```
-
-**Edit a file directly in GitHub**
-
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
-
-**Use GitHub Codespaces**
-
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
-
-## What technologies are used for this project?
-
-This project is built with:
-
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
-
-## How can I deploy this project?
-
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
-
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+This setup starts with a fresh Neon database and a new Render admin login. Supabase order history and authentication accounts are not copied. The product catalog stays in the repository and seeds Neon automatically.

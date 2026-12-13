@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, MapPin, Phone, User, Mail, FileText, CreditCard, Banknote, Package, CheckCircle, Loader2, Truck, Store } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,9 +10,9 @@ import { Separator } from '@/components/ui/separator';
 import { useCart, DeliveryOption } from '@/contexts/CartContext';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { createOrder, initiatePayment, getOrderStatus, markPaymentFailed } from '@/lib/orders';
+import { createOrder, initiatePayment, initiatePaystackCardPayment, verifyPaystackCardPayment, getOrderStatus, markPaymentFailed } from '@/lib/orders';
 
-type PaymentMethod = 'MPESA' | 'COD';
+type PaymentMethod = 'MPESA' | 'PAYSTACK_CARD' | 'COD';
 
 interface CheckoutForm {
   fullName: string;
@@ -25,6 +25,7 @@ interface CheckoutForm {
 export default function Checkout() {
   const { items, subtotal, total, totalSavings, clearCart, deliveryOption, setDeliveryOption, deliveryFee } = useCart();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
   
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('MPESA');
@@ -33,6 +34,7 @@ export default function Checkout() {
   const [orderNumber, setOrderNumber] = useState('');
   const [awaitingPayment, setAwaitingPayment] = useState(false);
   const [currentOrderId, setCurrentOrderId] = useState<string | null>(null);
+  const [isVerifyingCard, setIsVerifyingCard] = useState(false);
   
   const [form, setForm] = useState<CheckoutForm>({
     fullName: '',
@@ -45,6 +47,24 @@ export default function Checkout() {
   const [errors, setErrors] = useState<Partial<CheckoutForm>>({});
 
   const formatPrice = (price: number) => `KES ${price.toLocaleString()}`;
+
+  useEffect(() => {
+    const reference = searchParams.get('reference');
+    if (!reference || isVerifyingCard) return;
+    setIsVerifyingCard(true);
+    void verifyPaystackCardPayment(reference).then((result) => {
+      if (result.success) {
+        setOrderNumber(result.orderReference || reference);
+        setOrderComplete(true);
+        clearCart();
+        toast({ title: 'Payment Successful!', description: 'Your card payment has been confirmed.' });
+      } else {
+        toast({ title: 'Payment not confirmed', description: result.error || 'Please contact us if you were charged.', variant: 'destructive' });
+      }
+      setSearchParams({}, { replace: true });
+      setIsVerifyingCard(false);
+    });
+  }, [searchParams, isVerifyingCard, clearCart, toast, setSearchParams]);
 
   // Poll for payment status when awaiting MPESA payment
   useEffect(() => {
@@ -94,7 +114,9 @@ export default function Checkout() {
       newErrors.phone = 'Enter a valid Kenyan phone number';
     }
     
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+    if (paymentMethod === 'PAYSTACK_CARD' && !form.email.trim()) {
+      newErrors.email = 'Email is required for card payment';
+    } else if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
       newErrors.email = 'Enter a valid email address';
     }
     
@@ -142,7 +164,7 @@ export default function Checkout() {
         paymentMethod: paymentMethod,
         notes: form.notes || undefined,
         items: items,
-        totalAmount: total,
+        deliveryOption,
       });
 
       if (orderError || !order) {
@@ -151,6 +173,7 @@ export default function Checkout() {
 
       setOrderNumber(order.order_reference);
       setCurrentOrderId(order.id);
+      const orderTotal = order.total_amount;
 
       if (paymentMethod === 'MPESA') {
         // Initiate STK Push
@@ -161,7 +184,7 @@ export default function Checkout() {
 
         const { success, error: paymentError } = await initiatePayment(
           order.id,
-          total,
+          orderTotal,
           form.phone,
           form.fullName
         );
@@ -178,6 +201,10 @@ export default function Checkout() {
 
         // Start polling for payment status
         setAwaitingPayment(true);
+      } else if (paymentMethod === 'PAYSTACK_CARD') {
+        const { authorizationUrl, error: paymentError } = await initiatePaystackCardPayment(order.id);
+        if (!authorizationUrl) throw new Error(paymentError || 'Could not start card payment.');
+        window.location.assign(authorizationUrl);
       } else {
         // Cash on Delivery - order is complete
         setOrderComplete(true);
@@ -198,6 +225,18 @@ export default function Checkout() {
       setIsProcessing(false);
     }
   };
+
+  if (isVerifyingCard) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="text-center">
+          <Loader2 className="w-10 h-10 text-gold animate-spin mx-auto mb-4" />
+          <h1 className="font-serif text-2xl font-bold text-foreground">Confirming card payment</h1>
+          <p className="text-muted-foreground mt-2">Please wait while we verify your payment with Paystack.</p>
+        </div>
+      </div>
+    );
+  }
 
   // Awaiting MPESA payment screen
   if (awaitingPayment) {
@@ -373,7 +412,7 @@ export default function Checkout() {
                   <div>
                     <Label htmlFor="email" className="flex items-center gap-2">
                       <Mail className="w-4 h-4" />
-                      Email (optional)
+                      Email {paymentMethod === 'PAYSTACK_CARD' ? '*' : '(optional)'}
                     </Label>
                     <Input
                       id="email"
@@ -481,7 +520,7 @@ export default function Checkout() {
 
                 <Separator className="mb-4" />
 
-                <p className="text-sm font-medium mb-3">When would you like to pay?</p>
+                <p className="text-sm font-medium mb-3">Choose a payment method</p>
                 <RadioGroup
                   value={paymentMethod}
                   onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}
@@ -506,6 +545,22 @@ export default function Checkout() {
                       <p className="text-sm text-muted-foreground mt-0.5">
                         Pay now via MPESA STK Push
                       </p>
+                    </div>
+                  </label>
+
+                  <label
+                    className={cn(
+                      "flex items-center gap-4 p-4 rounded-lg border cursor-pointer transition-all",
+                      paymentMethod === 'PAYSTACK_CARD' ? "border-gold bg-gold/5" : "border-border hover:border-gold/50"
+                    )}
+                  >
+                    <RadioGroupItem value="PAYSTACK_CARD" id="paystack-card" />
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <CreditCard className="w-5 h-5 text-gold" />
+                        <span className="font-semibold">Visa / Mastercard</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mt-0.5">Secure card checkout powered by Paystack</p>
                     </div>
                   </label>
 

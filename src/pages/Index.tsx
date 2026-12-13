@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Header } from '@/components/Header';
 import { HeroSection } from '@/components/HeroSection';
 import { BackToTop } from '@/components/BackToTop';
@@ -11,11 +11,11 @@ import { MobileCartBar } from '@/components/MobileCartBar';
 import { WhatsAppButton } from '@/components/WhatsAppButton';
 import { 
   products, 
-  getFeaturedProducts,
   ProductCategory,
-  categoryLabels,
-  searchProducts
+  categoryLabels
 } from '@/data/products';
+import type { Product } from '@/data/products';
+import { apiRequest } from '@/lib/api';
 import { Package, ArrowUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,13 +30,43 @@ type SortOption = 'default' | 'price-low' | 'price-high' | 'name-az' | 'name-za'
 
 export default function Index() {
   const [activeCategory, setActiveCategory] = useState<ProductCategory | 'all'>('all');
+  const [catalogProducts, setCatalogProducts] = useState<Product[]>(products);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('default');
   const [showOutOfStock, setShowOutOfStock] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<import('@/data/products').Product | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    apiRequest<{ products: Array<Record<string, unknown>> }>('/api/products')
+      .then(({ products: rows }) => {
+        if (!active) return;
+        setCatalogProducts(rows.map((row) => ({
+          id: String(row.id),
+          name: String(row.name),
+          category: String(row.category) as ProductCategory,
+          price: Number(row.price),
+          originalPrice: row.original_price == null ? undefined : Number(row.original_price),
+          size: String(row.size || ''),
+          stock: Number(row.stock),
+          image: typeof row.image_url === 'string' ? row.image_url : undefined,
+          description: typeof row.description === 'string' ? row.description : undefined,
+          isLastMinuteDeal: Boolean(row.is_last_minute_deal),
+          discountPercent: row.discount_percentage == null ? undefined : Number(row.discount_percentage),
+        })));
+      })
+      .catch((error) => console.error('Could not load live product inventory:', error));
+    return () => { active = false; };
+  }, []);
+
   const filteredProducts = useMemo(() => {
-    let result = searchQuery ? searchProducts(searchQuery) : [...products];
+    const query = searchQuery.toLowerCase();
+    let result = query ? catalogProducts.filter((product) =>
+      product.name.toLowerCase().includes(query)
+      || product.category.includes(query)
+      || product.size.toLowerCase().includes(query)
+      || product.description?.toLowerCase().includes(query)
+    ) : [...catalogProducts];
     
     if (!showOutOfStock) {
       result = result.filter(p => p.stock > 0);
@@ -70,10 +100,10 @@ export default function Index() {
     }
     
     return result;
-  }, [activeCategory, searchQuery, sortBy, showOutOfStock]);
+  }, [catalogProducts, activeCategory, searchQuery, sortBy, showOutOfStock]);
 
   const categoryCounts = useMemo(() => {
-    const source = showOutOfStock ? products : products.filter(p => p.stock > 0);
+    const source = showOutOfStock ? catalogProducts : catalogProducts.filter(p => p.stock > 0);
     const counts: Record<ProductCategory | 'all', number> = {
       all: source.length,
       whiskey: 0, vodka: 0, gin: 0, beer: 0, wine: 0, brandy: 0,
@@ -82,9 +112,9 @@ export default function Index() {
     };
     source.forEach(p => { counts[p.category]++; });
     return counts;
-  }, [showOutOfStock]);
+  }, [catalogProducts, showOutOfStock]);
 
-  const featuredProducts = getFeaturedProducts();
+  const featuredProducts = [...catalogProducts].filter((product) => product.stock >= 10).sort((a, b) => b.stock - a.stock).slice(0, 8);
 
   const handleSearch = (query: string) => {
     setSearchQuery(query);
@@ -105,7 +135,7 @@ export default function Index() {
         
         <div className="container">
           {/* Last Minute Deals */}
-          <LastMinuteDeals />
+          <LastMinuteDeals deals={catalogProducts.filter((product) => product.isLastMinuteDeal && product.stock > 0)} />
 
           {/* Featured Products */}
           {!searchQuery && activeCategory === 'all' && sortBy === 'default' && (

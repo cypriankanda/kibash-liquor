@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react';
 import { Clock, Flame } from 'lucide-react';
 import { ProductCard } from './ProductCard';
 import { getLastMinuteDeals } from '@/data/products';
+import type { Product } from '@/data/products';
 
-export function LastMinuteDeals() {
-  const deals = getLastMinuteDeals();
+export function LastMinuteDeals({ deals }: { deals?: Product[] }) {
+  const activeDeals = deals ?? getLastMinuteDeals();
   const [timeLeft, setTimeLeft] = useState({ hours: 23, minutes: 59, seconds: 59 });
 
   useEffect(() => {
@@ -24,7 +25,7 @@ export function LastMinuteDeals() {
     return () => clearInterval(timer);
   }, []);
 
-  if (deals.length === 0) return null;
+  if (activeDeals.length === 0) return null;
 
   const formatTime = (n: number) => n.toString().padStart(2, '0');
 
@@ -67,7 +68,7 @@ export function LastMinuteDeals() {
 
       {/* Deals Grid */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-        {deals.slice(0, 8).map((product) => (
+        {activeDeals.slice(0, 8).map((product) => (
           <ProductCard key={product.id} product={product} />
         ))}
       </div>

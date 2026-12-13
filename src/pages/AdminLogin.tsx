@@ -34,8 +34,8 @@ export default function AdminLogin() {
 
     if (!password) {
       newErrors.password = 'Password is required';
-    } else if (password.length < 6) {
-      newErrors.password = 'Password must be at least 6 characters';
+    } else if (password.length < 12) {
+      newErrors.password = 'Password must be at least 12 characters';
     }
 
     setErrors(newErrors);

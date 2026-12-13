@@ -1,17 +1,15 @@
-import { supabase } from '@/integrations/supabase/client';
-import type { CartItem } from '@/contexts/CartContext';
+import type { CartItem, DeliveryOption } from '@/contexts/CartContext';
+import { apiRequest } from '@/lib/api';
 
 interface CreateOrderParams {
   customerName: string;
   phoneNumber: string;
   email?: string;
   addressText: string;
-  latitude?: number;
-  longitude?: number;
-  paymentMethod: 'MPESA' | 'COD';
+  paymentMethod: 'MPESA' | 'PAYSTACK_CARD' | 'COD';
   notes?: string;
   items: CartItem[];
-  totalAmount: number;
+  deliveryOption: DeliveryOption;
 }
 
 interface Order {
@@ -29,157 +27,74 @@ interface Order {
   created_at: string;
 }
 
-// Generate unique order reference
-function generateOrderReference(): string {
-  const timestamp = Date.now().toString(36).toUpperCase();
-  const random = Math.random().toString(36).substring(2, 6).toUpperCase();
-  return `KIBASH-${timestamp}${random}`;
-}
-
 export async function createOrder(params: CreateOrderParams): Promise<{ order: Order | null; error: Error | null }> {
   try {
-    const orderReference = generateOrderReference();
-
-    // Create the order
-    const { data: order, error: orderError } = await supabase
-      .from('orders')
-      .insert({
-        order_reference: orderReference,
-        customer_name: params.customerName,
-        phone_number: params.phoneNumber,
-        email: params.email || null,
-        address_text: params.addressText,
-        latitude: params.latitude || null,
-        longitude: params.longitude || null,
-        total_amount: params.totalAmount,
-        payment_method: params.paymentMethod,
-        payment_status: 'PENDING',
-        order_status: 'NEW',
-        notes: params.notes || null,
-      })
-      .select()
-      .single();
-
-    if (orderError) {
-      console.error('Order creation error:', orderError);
-      return { order: null, error: new Error(orderError.message) };
-    }
-
-    // Create order items
-    const orderItems = params.items.map((item) => ({
-      order_id: order.id,
-      product_name: item.product.name,
-      product_size: item.product.size,
-      quantity: item.quantity,
-      unit_price: item.product.price,
-      total_price: item.product.price * item.quantity,
-    }));
-
-    const { error: itemsError } = await supabase
-      .from('order_items')
-      .insert(orderItems);
-
-    if (itemsError) {
-      console.error('Order items creation error:', itemsError);
-      // Don't fail the order if items fail to insert
-    }
-
-    return { order: order as Order, error: null };
+    const data = await apiRequest<{ order: Order }>('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        ...params,
+        items: params.items.map(({ product, quantity }) => ({ productId: product.id, quantity })),
+      }),
+    });
+    return { order: data.order, error: null };
   } catch (error) {
-    console.error('Create order error:', error);
     return { order: null, error: error as Error };
   }
 }
 
-export async function initiatePayment(orderId: string, amount: number, phoneNumber: string, customerName: string): Promise<{ success: boolean; error: string | null }> {
+export async function initiatePayment(orderId: string, _amount: number, phoneNumber: string, customerName: string): Promise<{ success: boolean; error: string | null }> {
   try {
-    const { data, error } = await supabase.functions.invoke('initiate-payment', {
-      body: {
-        orderId,
-        amount,
-        phoneNumber,
-        customerName,
-      },
-    });
-
-    if (error) {
-      console.error('Payment initiation error:', error);
-      return { success: false, error: error.message };
-    }
-
-    if (!data.success) {
-      return { success: false, error: data.error || 'Payment initiation failed' };
-    }
-
+    await apiRequest('/api/payments/mpesa/initiate', { method: 'POST', body: JSON.stringify({ orderId, phoneNumber, customerName }) });
     return { success: true, error: null };
   } catch (error) {
-    console.error('Payment initiation error:', error);
     return { success: false, error: (error as Error).message };
   }
 }
 
-export async function getOrderStatus(orderId: string): Promise<{ paymentStatus: string; orderStatus: string } | null> {
+export async function initiatePaystackCardPayment(orderId: string): Promise<{ authorizationUrl: string | null; error: string | null }> {
   try {
-    const { data, error } = await supabase
-      .from('orders')
-      .select('payment_status, order_status')
-      .eq('id', orderId)
-      .single();
-
-    if (error) {
-      console.error('Get order status error:', error);
-      return null;
-    }
-
-    return {
-      paymentStatus: data.payment_status,
-      orderStatus: data.order_status,
-    };
+    const data = await apiRequest<{ authorizationUrl: string }>('/api/payments/paystack/initiate', { method: 'POST', body: JSON.stringify({ orderId }) });
+    return { authorizationUrl: data.authorizationUrl, error: null };
   } catch (error) {
-    console.error('Get order status error:', error);
-    return null;
+    return { authorizationUrl: null, error: (error as Error).message };
   }
+}
+
+export async function verifyPaystackCardPayment(reference: string): Promise<{ success: boolean; error: string | null; orderReference: string | null }> {
+  try {
+    const data = await apiRequest<{ success: boolean; orderReference: string }>('/api/payments/paystack/verify', { method: 'POST', body: JSON.stringify({ reference }) });
+    return { success: data.success, error: null, orderReference: data.orderReference };
+  } catch (error) {
+    return { success: false, error: (error as Error).message, orderReference: null };
+  }
+}
+
+export async function getOrderStatus(orderId: string): Promise<{ paymentStatus: string; orderStatus: string } | null> {
+  try { return await apiRequest(`/api/orders/status/${encodeURIComponent(orderId)}`); }
+  catch (error) { console.error('Get order status error:', error); return null; }
+}
+
+export async function trackOrders(search: { reference?: string; phone?: string }) {
+  return apiRequest<{ orders: unknown[] }>('/api/orders/track', { method: 'POST', body: JSON.stringify(search) });
 }
 
 export async function getAllOrders() {
-  const { data, error } = await supabase
-    .from('orders')
-    .select(`
-      *,
-      order_items (*),
-      payments (*)
-    `)
-    .order('created_at', { ascending: false });
-
-  if (error) {
-    console.error('Get orders error:', error);
-    return { orders: [], error };
-  }
-
-  return { orders: data || [], error: null };
+  try {
+    const data = await apiRequest<{ orders: unknown[] }>('/api/admin/orders');
+    return { orders: data.orders, error: null };
+  } catch (error) { return { orders: [], error }; }
 }
 
 export async function updateOrderStatus(orderId: string, orderStatus: 'NEW' | 'PROCESSING' | 'DELIVERED' | 'CANCELLED') {
-  const { error } = await supabase
-    .from('orders')
-    .update({ order_status: orderStatus })
-    .eq('id', orderId);
-
-  return { error };
+  try {
+    await apiRequest(`/api/admin/orders/${encodeURIComponent(orderId)}/status`, { method: 'PATCH', body: JSON.stringify({ orderStatus }) });
+    return { error: null };
+  } catch (error) { return { error }; }
 }
 
 export async function markPaymentFailed(orderId: string) {
-  // Update order payment status
-  const { error: orderError } = await supabase
-    .from('orders')
-    .update({ payment_status: 'FAILED' })
-    .eq('id', orderId);
-
-  // Update payment record if exists
-  const { error: paymentError } = await supabase
-    .from('payments')
-    .update({ status: 'FAILED' })
-    .eq('order_id', orderId);
-
-  return { error: orderError || paymentError };
+  try {
+    await apiRequest(`/api/orders/${encodeURIComponent(orderId)}/cancel-payment`, { method: 'POST' });
+    return { error: null };
+  } catch (error) { return { error }; }
 }

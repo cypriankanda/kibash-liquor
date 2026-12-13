@@ -15,6 +15,7 @@
    MapPin,
    Mail,
    FileText,
+   CreditCard,
    Smartphone,
    LogOut,
    RefreshCw,
@@ -59,7 +60,7 @@ import { fullInventory } from '@/data/fullInventory';
  import { useToast } from '@/hooks/use-toast';
  
  type PaymentStatus = 'all' | 'PAID' | 'PENDING' | 'FAILED' | 'QUEUED';
- type PaymentMethod = 'all' | 'MPESA' | 'COD';
+ type PaymentMethod = 'all' | 'MPESA' | 'PAYSTACK_CARD' | 'COD';
  type ReportPeriod = 'today' | 'week' | 'month';
  
  interface Order {
@@ -532,6 +533,7 @@ import { fullInventory } from '@/data/fullInventory';
                      <SelectContent>
                        <SelectItem value="all">All Methods</SelectItem>
                        <SelectItem value="MPESA">MPESA</SelectItem>
+                       <SelectItem value="PAYSTACK_CARD">Card</SelectItem>
                        <SelectItem value="COD">COD</SelectItem>
                      </SelectContent>
                    </Select>
@@ -594,13 +596,11 @@ import { fullInventory } from '@/data/fullInventory';
                          <TableCell className="hidden lg:table-cell">
                            <Badge variant="outline" className={cn(
                              order.payment_method === 'MPESA' && "border-success/50 text-success",
+                             order.payment_method === 'PAYSTACK_CARD' && "border-gold/50 text-gold",
                              order.payment_method === 'COD' && "border-muted-foreground"
                            )}>
-                             {order.payment_method === 'MPESA' ? (
-                               <><Smartphone className="w-3 h-3 mr-1" /> MPESA</>
-                             ) : (
-                               'COD'
-                             )}
+                             {order.payment_method === 'MPESA' ? <><Smartphone className="w-3 h-3 mr-1" /> MPESA</> :
+                               order.payment_method === 'PAYSTACK_CARD' ? <><CreditCard className="w-3 h-3 mr-1" /> Card</> : 'COD'}
                            </Badge>
                          </TableCell>
                          <TableCell>{getStatusBadge(order.payment_status)}</TableCell>
@@ -972,7 +972,7 @@ import { fullInventory } from '@/data/fullInventory';
                    <div className="bg-muted/30 rounded-lg p-3 space-y-1 text-sm">
                      <div className="flex justify-between">
                        <span className="text-muted-foreground">Method</span>
-                       <span>{selectedOrder.payment_method}</span>
+                       <span>{selectedOrder.payment_method === 'PAYSTACK_CARD' ? 'Visa / Mastercard (Paystack)' : selectedOrder.payment_method}</span>
                      </div>
                      <div className="flex justify-between">
                        <span className="text-muted-foreground">Status</span>
