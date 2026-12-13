@@ -134,7 +134,7 @@ export default function AdminLogin() {
             <Input
               id="email"
               type="email"
-              placeholder="admin@kibash.co.ke"
+              placeholder="admin@kibanda.co.ke"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className={cn(errors.email && 'border-destructive')}

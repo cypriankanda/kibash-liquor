@@ -72,7 +72,7 @@ export function AgeVerificationModal() {
           </div>
 
           <p className="text-xs text-muted-foreground mt-4">
-            © {new Date().getFullYear()} Kibash Liquor Store. Ngong Town, Kenya.
+            © {new Date().getFullYear()} Kibanda Liquor Store. Ngong Town, Kenya.
           </p>
         </div>
       </DialogContent>

@@ -154,7 +154,7 @@ app.post('/api/orders', async (req, res, next) => {
       normalizedItems.push({ ...product, quantity });
     }
     const total = itemsTotal + (deliveryOption === 'delivery' ? 100 : 0);
-    const reference = `KIBASH-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const reference = `KIBANDA-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const [order] = await db`
       INSERT INTO orders (order_reference, customer_name, phone_number, email, address_text, total_amount, payment_method, payment_status, order_status, notes)
       VALUES (${reference}, ${String(customerName).trim()}, ${String(phoneNumber).trim()}, ${email || null}, ${String(addressText || '')}, ${total}, ${paymentMethod}, 'PENDING', 'NEW', ${notes || null})
@@ -257,7 +257,7 @@ app.post('/api/payments/paystack/initiate', async (req, res, next) => {
     if (!secret) throw httpError(503, 'Card payments are not configured.');
     const [order] = await db`SELECT * FROM orders WHERE id = ${String(req.body?.orderId || '')}`;
     if (!order || order.payment_method !== 'PAYSTACK_CARD' || order.payment_status === 'PAID') throw httpError(404, 'Card payment order not found.');
-    const reference = `KIBASH-${crypto.randomUUID()}`;
+    const reference = `KIBANDA-${crypto.randomUUID()}`;
     const response = await fetch('https://api.paystack.co/transaction/initialize', {
       method: 'POST', headers: { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: order.email, amount: order.total_amount * 100, currency: 'KES', reference, channels: ['card'], callback_url: `${process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL}/checkout`, metadata: { order_id: order.id, order_reference: order.order_reference } }),
@@ -395,7 +395,7 @@ app.use((error, _req, res, _next) => {
   res.status(status).json({ error: status >= 500 ? 'Internal server error.' : error.message });
 });
 
-app.listen(port, () => console.log(`Kibash Render app listening on ${port}`));
+app.listen(port, () => console.log(`Kibanda Liquor Store listening on ${port}`));
 
 if (sql) {
   setInterval(async () => {

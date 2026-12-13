@@ -1,4 +1,4 @@
-# Kibash Liquor Store
+# Kibanda Liquor Store
 
 Vite, React, and TypeScript storefront with an Express API, Neon PostgreSQL, Render hosting, M-PESA checkout through PayHero, and card checkout through Paystack.
 

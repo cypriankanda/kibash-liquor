@@ -67,10 +67,10 @@ export function Header({ onSearch, showSearch = true }: HeaderProps) {
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2 shrink-0">
           <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-gold to-accent flex items-center justify-center">
-            <span className="font-serif font-bold text-primary-foreground text-xl">K</span>
+            <span className="font-serif font-bold text-primary-foreground text-xl">B</span>
           </div>
           <div className="hidden sm:block">
-            <span className="font-serif font-bold text-lg text-foreground">Kibash</span>
+            <span className="font-serif font-bold text-lg text-foreground">Kibanda</span>
             <span className="block text-[10px] text-muted-foreground -mt-1">LIQUOR STORE</span>
           </div>
         </Link>

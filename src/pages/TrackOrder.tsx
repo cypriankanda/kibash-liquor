@@ -156,7 +156,7 @@ export default function TrackOrder() {
 
           <form onSubmit={handleSearch} className="flex gap-3">
             <Input
-              placeholder={searchType === 'reference' ? 'Enter order number (e.g., KIBASH-...)' : 'Enter phone number'}
+              placeholder={searchType === 'reference' ? 'Enter order number (e.g., KIBANDA-...)' : 'Enter phone number'}
               value={searchValue}
               onChange={(e) => setSearchValue(e.target.value)}
               className="flex-1"

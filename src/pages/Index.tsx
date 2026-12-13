@@ -241,9 +241,9 @@ export default function Index() {
             <div>
               <div className="flex items-center gap-2 mb-2">
                 <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-gold to-accent flex items-center justify-center">
-                  <span className="font-serif font-bold text-primary-foreground">K</span>
+                  <span className="font-serif font-bold text-primary-foreground">B</span>
                 </div>
-                <span className="font-serif font-bold text-foreground">Kibash Liquor Store</span>
+                <span className="font-serif font-bold text-foreground">Kibanda Liquor Store</span>
               </div>
               <p className="text-sm text-muted-foreground">
                 Ngong Town's finest selection of premium spirits.
